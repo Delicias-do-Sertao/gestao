@@ -55,6 +55,11 @@ export async function convidarUsuario(_prev: { erro?: string; ok?: string } | un
   const p = Convite.safeParse(Object.fromEntries(fd));
   if (!p.success) return { erro: p.error.issues[0]?.message ?? "Dados inválidos." };
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return {
+      erro: "Para criar acessos por aqui, configure SUPABASE_SERVICE_ROLE_KEY na Vercel. Sem ela: crie a pessoa no painel do Supabase (Authentication → Users → Add user) e depois ajuste papel e áreas nesta tela.",
+    };
+  }
   const adminClient = createAdminClient();
   const { data, error } = await adminClient.auth.admin.createUser({
     email: p.data.email,

@@ -1,81 +1,11 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AREAS, PRIORIDADES, type Area, isArea } from "@/lib/areas";
+import { PRIORIDADES, type Area, isArea } from "@/lib/areas";
 
 export interface Evento {
   tipo: "leu_nota" | "salvou_nota" | "buscou" | "registrou_acao" | "registrou_kpi" | "erro";
   rotulo: string;
   ref?: string;
 }
-
-export const TOOLS: Anthropic.Tool[] = [
-  {
-    name: "buscar_notas",
-    description:
-      "Busca na memória da empresa (notas em Markdown) por palavras. Devolve caminho, título e um trecho. Use antes de responder sobre qualquer fato da loja.",
-    input_schema: {
-      type: "object",
-      properties: { termo: { type: "string", description: "Palavras a procurar, ex.: 'instagram', 'fornecedor queijo'." } },
-      required: ["termo"],
-    },
-  },
-  {
-    name: "ler_nota",
-    description: "Lê o conteúdo completo de uma nota pelo caminho, ex.: 'comercial/_contexto.md'.",
-    input_schema: { type: "object", properties: { caminho: { type: "string" } }, required: ["caminho"] },
-  },
-  {
-    name: "salvar_nota",
-    description:
-      "Cria ou substitui uma nota. Caminho em minúsculas, sem espaços, terminando em .md, dentro da pasta da sua área ou em decisoes/. Para atualizar, leia antes e envie o conteúdo completo preservando o que existia.",
-    input_schema: {
-      type: "object",
-      properties: {
-        caminho: { type: "string", description: "Ex.: 'comercial/clientes-fieis.md' ou 'decisoes/2026-12-08.md'." },
-        titulo: { type: "string" },
-        conteudo: { type: "string", description: "Markdown completo da nota. Use [[caminho/sem-extensao]] para ligar notas." },
-        tags: { type: "array", items: { type: "string" } },
-      },
-      required: ["caminho", "titulo", "conteudo"],
-    },
-  },
-  {
-    name: "listar_acoes",
-    description: "Lista as ações do plano de ação de uma área (ou de todas), com status e prioridade.",
-    input_schema: {
-      type: "object",
-      properties: {
-        area: { type: "string", enum: [...AREAS, "todas"] },
-        apenas_abertas: { type: "boolean", description: "Se verdadeiro, omite concluídas e descartadas." },
-      },
-      required: ["area"],
-    },
-  },
-  {
-    name: "registrar_acao",
-    description:
-      "Registra uma ação no plano de ação da sua área com status 'proposta', para a família aprovar. Use quando o usuário pedir ou concordar.",
-    input_schema: {
-      type: "object",
-      properties: {
-        titulo: { type: "string" },
-        diagnostico: { type: "string" },
-        impacto: { type: "string" },
-        recomendacao: { type: "string" },
-        justificativa: { type: "string" },
-        implementacao: { type: "string" },
-        indicador: { type: "string" },
-        prioridade: { type: "string", enum: [...PRIORIDADES] },
-      },
-      required: ["titulo", "recomendacao", "prioridade"],
-    },
-  },
-  {
-    name: "ver_indicadores",
-    description: "Mostra os KPIs de uma área (ou de todas) com meta e os últimos valores registrados.",
-    input_schema: { type: "object", properties: { area: { type: "string", enum: [...AREAS, "todas"] } }, required: ["area"] },
-  },
-];
 
 function areaDoCaminho(caminho: string): Area | null {
   const pasta = caminho.split("/")[0];

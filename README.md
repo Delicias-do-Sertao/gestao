@@ -2,7 +2,7 @@
 
 Sistema interno de gestão da Delícias do Sertão (Neópolis, Natal/RN). Quatro especialistas de IA (Comercial, Operacional, Financeiro e Estratégico) que leem e escrevem numa memória permanente da empresa, um plano de ação único, indicadores por área e controle de acesso por pessoa e por área.
 
-**Stack:** Next.js 16 (App Router, TypeScript) · Supabase (Postgres, Auth, RLS) · Claude (API da Anthropic) · Vercel · domínio .com.br no Registro.br.
+**Stack:** Next.js 16 (App Router, TypeScript) · Supabase (Postgres, Auth, RLS) · IA pelo Vercel AI Gateway (crédito gratuito mensal, sem chave) · Vercel · domínio deliciasdosertaorn.com.br.
 
 ---
 
@@ -32,7 +32,7 @@ As regras valem **no banco** (Row Level Security), não só na tela. O especiali
 ```
 supabase/migrations/0001_init.sql   esquema, funções de permissão e RLS
 supabase/seed.sql                   memória inicial (diagnóstico de 07/12/2026), ações e KPIs
-src/lib/ai/                         prompts, ferramentas e laço do agente
+src/lib/ai/                         prompts, ferramentas e laço do agente (AI SDK + AI Gateway)
 src/lib/auth.ts                     sessão, papel e acesso por área
 src/app/(app)/                      telas internas
 src/app/api/chat                    conversa com os especialistas
@@ -58,23 +58,21 @@ Leva cerca de 1 hora. Siga na ordem.
 5. **Authentication → Users → Add user → Create new user:** seu e-mail e uma senha forte, com **Auto Confirm User** marcado. Esse primeiro usuário vira administrador.
 6. **Project Settings → API Keys:** copie a URL do projeto, a chave pública (publishable/anon) e a chave secreta (secret/service_role).
 
-### 3. Chave da IA (Anthropic)
-1. Em console.anthropic.com, crie a conta e adicione créditos.
-2. Crie uma API key só para este sistema.
-3. Defina um **limite de gasto mensal** no console. Comece com algo como US$ 20 e ajuste pelo uso real.
+### 3. IA (Vercel AI Gateway)
+Nada a configurar: na Vercel, o sistema se autentica no AI Gateway pelo token OIDC do próprio projeto. O plano gratuito dá um crédito mensal e cobre só uma parte dos modelos, com limite de uso por minuto. O modelo padrão é `google/gemini-3.1-flash-lite`. Para trocar, use a variável `AI_MODEL` (ex.: `anthropic/claude-sonnet-5.5`, que exige créditos pagos). Comprar créditos tira a conta da faixa gratuita.
 
 ### 4. Hospedagem (Vercel)
 1. Em vercel.com, entre com o GitHub e importe o repositório. O framework é detectado como Next.js.
-2. Em **Environment Variables**, cadastre as variáveis do arquivo `.env.example` com os valores dos passos 2 e 3.
+2. Em **Environment Variables**, cadastre `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (passo 2). `SUPABASE_SERVICE_ROLE_KEY` é opcional: só serve para criar acessos pela tela do sistema.
 3. Faça o deploy e teste no endereço `*.vercel.app`.
 
 ### 5. Domínio (Registro.br)
-1. Em registro.br, consulte se `deliciasdosertao.com.br` (ou uma variação) está livre e registre no **CNPJ da loja** (ou CPF do dono). Custa R$ 40 por ano.
-2. Na Vercel: **Project → Settings → Domains → Add** → `gestao.deliciasdosertao.com.br`. A Vercel mostra o registro DNS a criar (um CNAME para `gestao`).
+1. Em registro.br, consulte se `deliciasdosertaorn.com.br` está livre e registre no **CNPJ da loja** (ou CPF do dono). Custa R$ 40 por ano.
+2. Na Vercel: **Project → Settings → Domains → Add** → `gestao.deliciasdosertaorn.com.br`. A Vercel mostra o registro DNS a criar (um CNAME para `gestao`).
 3. No Registro.br: **Domínio → DNS → Editar zona** e crie esse CNAME exatamente como a Vercel mostrou. Em minutos a Vercel emite o certificado HTTPS.
-4. De volta ao Supabase: **Authentication → URL Configuration → Site URL** = `https://gestao.deliciasdosertao.com.br`.
+4. De volta ao Supabase: **Authentication → URL Configuration → Site URL** = `https://gestao.deliciasdosertaorn.com.br`.
 
-O domínio principal (`deliciasdosertao.com.br`, sem `gestao.`) fica livre para a página de pedidos dos clientes.
+O domínio principal (`deliciasdosertaorn.com.br`, sem `gestao.`) fica livre para a página de pedidos dos clientes.
 
 ### 6. Primeiro acesso
 Entre com o usuário do passo 2.5. Em **Usuários e acessos**, adicione as outras pessoas e libere as áreas de cada uma.
@@ -86,8 +84,8 @@ Entre com o usuário do passo 2.5. Em **Usuários e acessos**, adicione as outra
 | Item | Começo | Quando crescer |
 |---|---|---|
 | Supabase | **Free**: US$ 0. Pausa o projeto após 1 semana sem uso e não tem backup automático. | **Pro**: a partir de US$ 25/mês, sem pausa e com backup diário. Recomendado quando os dados financeiros reais entrarem. |
-| Vercel | **Hobby** é gratuito, mas os termos restringem a **uso pessoal, não comercial**. | **Pro**: US$ 20/mês por membro. É o plano correto para um sistema de empresa. |
-| Claude (API) | Pago por uso. Com poucas conversas por dia, deve ficar em poucos dólares por mês. Acompanhe no console. | Defina o limite de gasto no console da Anthropic. |
+| Vercel | **Hobby**: gratuito. Os termos restringem o Hobby a uso pessoal/não comercial; avalie migrar. | **Pro**: US$ 20/mês por membro. |
+| IA (Vercel AI Gateway) | Crédito gratuito mensal, só para os modelos da faixa gratuita. | Créditos pagos liberam modelos melhores (ex.: Claude). |
 | Domínio .com.br | R$ 40/ano | — |
 
 ---
@@ -107,7 +105,7 @@ Para mudar o banco, crie `supabase/migrations/0002_<descricao>.sql` e rode no SQ
 - Persona e regras comuns: `src/lib/ai/prompts.ts` (`BASE`).
 - Foco de cada área: `POR_AREA` no mesmo arquivo e `AREA_INFO` em `src/lib/areas.ts`.
 - Ferramentas: `src/lib/ai/tools.ts`.
-- Modelo: variável `ANTHROPIC_MODEL`.
+- Modelo: variável `AI_MODEL` (formato `provedor/modelo` do AI Gateway).
 
 O jeito mais barato de "ensinar" o sistema é escrever ou fixar notas na Memória. Não precisa mexer em código.
 

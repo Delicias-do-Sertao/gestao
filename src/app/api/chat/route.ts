@@ -56,6 +56,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ conversationId, mensagem: { role: "assistant", content: resposta.texto, eventos: resposta.eventos } });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Erro desconhecido";
-    return NextResponse.json({ conversationId, erro: `O especialista não respondeu: ${msg}` }, { status: 502 });
+    let erro = `O especialista não respondeu: ${msg}`;
+    if (/429|rate limit/i.test(msg)) erro = "Muitas perguntas em pouco tempo no plano gratuito da IA. Espere um minuto e tente de novo.";
+    else if (/free tier|insufficient|credits?/i.test(msg))
+      erro = "O crédito gratuito da IA deste mês acabou ou o modelo não está na faixa gratuita. Veja o README (seção IA).";
+    return NextResponse.json({ conversationId, erro }, { status: 502 });
   }
 }
