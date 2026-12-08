@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { exigirSessao } from "@/lib/auth";
+import { exigirEmpresa } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isArea } from "@/lib/areas";
 import { dataCurta } from "@/components/ui";
@@ -17,7 +17,7 @@ function wikilinks(md: string): string {
 }
 
 export default async function NotaPage({ params, searchParams }: PageProps<"/memoria/[...path]">) {
-  const sessao = await exigirSessao();
+  const sessao = await exigirEmpresa();
   const { path: partes } = await params;
   const { editar } = await searchParams;
   const path = partes.map(decodeURIComponent).join("/");

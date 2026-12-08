@@ -10,7 +10,7 @@ export default async function AdminPage() {
   const sessao = await exigirAdmin();
   const supabase = await createClient();
   const [{ data: perfis }, { data: acessos }] = await Promise.all([
-    supabase.from("profiles").select("id, nome, email, papel, ativo").order("created_at"),
+    supabase.from("profiles").select("id, nome, email, papel, ativo, financas").order("created_at"),
     supabase.from("area_access").select("user_id, area, nivel"),
   ]);
 
@@ -18,7 +18,7 @@ export default async function AdminPage() {
     <>
       <Cabecalho
         titulo="Usuários e acessos"
-        descricao="Administrador vê e edita tudo. Gestor e colaborador veem só as áreas liberadas. Gestor também edita as notas da empresa e de decisões."
+        descricao="Administrador vê e edita tudo. Gestor e colaborador veem só as áreas liberadas. Gestor também edita as notas da empresa e de decisões. Finanças é separado: dá acesso ao dashboard de entradas e saídas."
       />
       <div className="flex flex-col gap-6 px-5 py-8 lg:px-10">
         <Convidar />

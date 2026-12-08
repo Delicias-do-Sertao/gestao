@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { exigirSessao } from "@/lib/auth";
+import { exigirEmpresa } from "@/lib/auth";
 import { AREAS } from "@/lib/areas";
 import { buscarAcoes, buscarEquipe, lerFiltro } from "@/lib/consultas";
 import { Cabecalho } from "@/components/ui";
@@ -10,7 +10,7 @@ import { FiltroAcoesLinks } from "@/components/filtro-acoes";
 export const metadata: Metadata = { title: "Plano de ação" };
 
 export default async function PlanoPage({ searchParams }: PageProps<"/acoes">) {
-  const sessao = await exigirSessao();
+  const sessao = await exigirEmpresa();
   const filtro = lerFiltro((await searchParams).status);
   const [acoes, equipe] = await Promise.all([buscarAcoes(filtro), buscarEquipe()]);
   const editaveis = AREAS.filter((a) => sessao.acesso[a] === "edicao");

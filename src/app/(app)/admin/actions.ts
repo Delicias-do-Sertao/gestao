@@ -18,6 +18,7 @@ const Atualizar = z.object({
   id: z.string().uuid(),
   papel: z.enum(PAPEIS),
   ativo: z.string().optional(),
+  financas: z.enum(NIVEIS),
   ...Object.fromEntries(AREAS.map((a) => [`acesso_${a}`, z.enum(NIVEIS)])),
 });
 
@@ -33,7 +34,7 @@ export async function atualizarUsuario(_prev: { erro?: string; ok?: boolean } | 
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("profiles").update({ papel: d.papel, ativo }).eq("id", d.id);
+  const { error } = await supabase.from("profiles").update({ papel: d.papel, ativo, financas: d.financas }).eq("id", d.id);
   if (error) return { erro: "Não foi possível salvar o perfil." };
   const linhas = AREAS.map((a) => ({ user_id: d.id, area: a, nivel: d[`acesso_${a}`] }));
   const { error: e2 } = await supabase.from("area_access").upsert(linhas, { onConflict: "user_id,area" });

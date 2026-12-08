@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { exigirSessao } from "@/lib/auth";
+import { exigirEmpresa } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AREAS, AREA_INFO, type Area } from "@/lib/areas";
 import { Cabecalho, SeloPrioridade, SeloStatus, Vazio, dataCurta } from "@/components/ui";
@@ -7,7 +7,7 @@ import { Cabecalho, SeloPrioridade, SeloStatus, Vazio, dataCurta } from "@/compo
 type AcaoResumo = { id: string; area: Area; titulo: string; prioridade: "urgente" | "alta" | "media" | "baixa"; status: "proposta" | "aprovada" | "em_andamento" | "concluida" | "descartada"; prazo: string | null };
 
 export default async function Painel() {
-  const sessao = await exigirSessao();
+  const sessao = await exigirEmpresa();
   const supabase = await createClient();
   const areas = AREAS.filter((a) => sessao.acesso[a] !== "nenhum");
 

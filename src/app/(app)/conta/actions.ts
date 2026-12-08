@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { getSessao } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,6 +12,12 @@ export async function trocarSenha(_prev: { erro?: string; ok?: boolean } | undef
   if (senha !== String(fd.get("confirmacao") ?? "")) return { erro: "As senhas não conferem." };
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: senha });
-  if (error) return { erro: "Não foi possível alterar a senha." };
+  if (error) {
+    return { erro: error.message.toLowerCase().includes("different") ? "A nova senha precisa ser diferente da provisória." : "Não foi possível alterar a senha." };
+  }
+  if (s.trocarSenha) {
+    await supabase.rpc("marcar_senha_trocada");
+    redirect(s.temAreas ? "/" : "/financas");
+  }
   return { ok: true };
 }

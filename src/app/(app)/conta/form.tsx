@@ -3,11 +3,11 @@
 import { useActionState } from "react";
 import { trocarSenha } from "./actions";
 
-export function TrocarSenha() {
+export function TrocarSenha({ obrigatoria = false }: { obrigatoria?: boolean }) {
   const [estado, acao, pendente] = useActionState(trocarSenha, undefined);
   return (
     <form action={acao} className="flex flex-col gap-4">
-      <h2 className="text-lg font-bold">Trocar senha</h2>
+      {!obrigatoria && <h2 className="text-lg font-bold">Trocar senha</h2>}
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
         Nova senha (10+ caracteres)
         <input name="senha" type="password" minLength={10} required autoComplete="new-password" className="campo" />

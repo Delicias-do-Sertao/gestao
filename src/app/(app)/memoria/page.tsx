@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { exigirSessao } from "@/lib/auth";
+import { exigirEmpresa } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AREA_INFO, isArea } from "@/lib/areas";
 import { Cabecalho, Vazio, dataCurta } from "@/components/ui";
@@ -18,7 +18,7 @@ const ROTULO_PASTA: Record<string, string> = {
 };
 
 export default async function MemoriaPage({ searchParams }: PageProps<"/memoria">) {
-  const sessao = await exigirSessao();
+  const sessao = await exigirEmpresa();
   const { pasta } = await searchParams;
   const supabase = await createClient();
   const { data } = await supabase.from("notes").select("path, title, tags, fixada, origem, updated_at").order("path");

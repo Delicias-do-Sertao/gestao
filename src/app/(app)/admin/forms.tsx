@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { AREAS, AREA_INFO } from "@/lib/areas";
 import { atualizarUsuario, convidarUsuario } from "./actions";
 
-type Usuario = { id: string; nome: string; email: string; papel: string; ativo: boolean };
+type Usuario = { id: string; nome: string; email: string; papel: string; ativo: boolean; financas: string };
 
 export function LinhaUsuario({ usuario, acessos, eu }: { usuario: Usuario; acessos: Record<string, string>; eu: boolean }) {
   const [estado, acao, pendente] = useActionState(atualizarUsuario, undefined);
@@ -33,7 +33,7 @@ export function LinhaUsuario({ usuario, acessos, eu }: { usuario: Usuario; acess
             </label>
           </div>
         </div>
-        <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <legend className="sr-only">Acesso por área</legend>
           {AREAS.map((a) => (
             <label key={a} className="flex flex-col gap-1 text-xs font-semibold text-apagado">
@@ -46,6 +46,15 @@ export function LinhaUsuario({ usuario, acessos, eu }: { usuario: Usuario; acess
               {admin && <input type="hidden" name={`acesso_${a}`} value="edicao" />}
             </label>
           ))}
+          <label className="flex flex-col gap-1 text-xs font-semibold text-apagado">
+            Finanças
+            <select name="financas" defaultValue={admin ? "edicao" : usuario.financas} className="campo min-h-10" disabled={admin}>
+              <option value="nenhum">Sem acesso</option>
+              <option value="leitura">Ver dashboard</option>
+              <option value="edicao">Lançar e editar</option>
+            </select>
+            {admin && <input type="hidden" name="financas" value="edicao" />}
+          </label>
         </fieldset>
         <div className="flex flex-col items-start gap-2">
           <button type="submit" disabled={pendente} className="botao-pequeno min-h-10">
