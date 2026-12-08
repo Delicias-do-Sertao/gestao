@@ -19,7 +19,7 @@ export default async function PlanoPage({ searchParams }: PageProps<"/acoes">) {
     <>
       <Cabecalho
         titulo="Plano de ação"
-        descricao="Tudo o que a família decidiu fazer ou que os especialistas propuseram, das quatro áreas, em ordem de prioridade."
+        descricao="Tudo o que foi decidido ou proposto pelos especialistas, das quatro áreas, em ordem de prioridade."
       />
       <div className="flex flex-col gap-5 px-5 py-8 lg:px-10">
         <NovaAcao areas={editaveis} />

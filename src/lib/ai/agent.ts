@@ -93,7 +93,7 @@ export async function conversar(params: {
       execute: (i) => rodar("listar_acoes", i),
     }),
     registrar_acao: tool({
-      description: "Registra uma ação no plano de ação da sua área como 'proposta', para a família aprovar. Use quando o usuário pedir ou concordar.",
+      description: "Registra uma ação no plano de ação da sua área como 'proposta', para ser aprovada pela gestão. Use quando o usuário pedir ou concordar.",
       inputSchema: z.object({
         titulo: z.string(),
         recomendacao: z.string(),

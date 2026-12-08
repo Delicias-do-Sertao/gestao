@@ -47,7 +47,7 @@ export const AREA_INFO: Record<Area, AreaInfo> = {
       "Padronização de processos e melhoria da produtividade",
     ],
     sugestoes: [
-      "Quais tarefas do meu pai podem sair das mãos dele primeiro?",
+      "Quais tarefas do dono podem ser delegadas primeiro?",
       "Desenhe o processo ideal de um pedido pelo WhatsApp.",
       "Como controlar o estoque sem trocar o Gdoor?",
     ],

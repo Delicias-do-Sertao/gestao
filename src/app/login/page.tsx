@@ -13,7 +13,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="w-full max-w-sm">
           <Marca />
           <h1 className="mt-10 text-2xl font-bold">Entrar</h1>
-          <p className="mt-1 text-apagado">Acesso restrito à família e à equipe.</p>
+          <p className="mt-1 text-apagado">Acesso restrito a usuários autorizados.</p>
           {erro === "inativo" && (
             <p role="alert" className="mt-4 rounded-md border border-alerta/40 bg-alerta/10 px-3 py-2 text-sm">
               Seu acesso está desativado. Fale com o administrador.

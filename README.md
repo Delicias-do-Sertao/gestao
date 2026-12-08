@@ -13,7 +13,7 @@ Sistema interno de gestão da Delícias do Sertão (Neópolis, Natal/RN). Quatro
 | **Especialistas** (`/area/<area>`) | Chat com um consultor por área. Antes de responder, ele carrega as notas fixadas e o índice da memória e usa ferramentas para buscar e ler notas, salvar o que aprendeu, registrar ações e consultar KPIs. Cada resposta mostra o que ele leu e gravou. |
 | **Memória** (`/memoria`) | Notas em Markdown organizadas em `empresa/`, `decisoes/` e uma pasta por área. Aceita `[[links]]` do Obsidian. Toda edição guarda a versão anterior (`note_versions`). Notas **fixadas** entram em toda conversa. |
 | **Obsidian** | "Baixar para o Obsidian" gera um .zip que vira um cofre (vault). Edite lá, compacte e envie de volta em "Enviar notas editadas no Obsidian". As notas são substituídas pelo caminho e a versão anterior fica guardada. |
-| **Plano de ação** (`/acoes`) | Cada ação segue o formato do consultor: diagnóstico, impacto, recomendação, justificativa, implementação, prioridade e indicador. A IA só cria ações como **proposta**; a família aprova. |
+| **Plano de ação** (`/acoes`) | Cada ação segue o formato do consultor: diagnóstico, impacto, recomendação, justificativa, implementação, prioridade e indicador. A IA só cria ações como **proposta**; a gestão aprova. |
 | **Indicadores** (`/area/<area>/indicadores`) | KPIs com meta e valor mensal. Os especialistas leem esses números. |
 | **Usuários e acessos** (`/admin`) | Papéis e acesso por área (sem acesso, leitura ou edição). |
 
