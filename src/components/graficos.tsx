@@ -9,7 +9,7 @@ export const COR_SAIDA = "#5b9ae6";
 const COR_LUCRO = "#5fa36d";
 const COR_PREJUIZO = "#e8685a";
 const COR_GRADE = "#2e2620";
-const COR_EIXO = "#a8998b";
+const COR_EIXO = "#b9ab9c";
 
 function useLargura<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -75,7 +75,7 @@ export function GraficoMensal({ meses }: { meses: Mes[] }) {
   const y = (v: number) => m.t + h - (v / hi) * h;
   const coluna = w / Math.max(meses.length, 1);
   const barra = Math.max(Math.min((coluna - 10) / 2 - 1, 22), 3);
-  const pularRotulo = coluna < 34 ? Math.ceil(34 / coluna) : 1;
+  const pularRotulo = coluna < 48 ? Math.ceil(48 / coluna) : 1;
   const atual = foco !== null ? meses[foco] : null;
 
   return (
@@ -92,7 +92,7 @@ export function GraficoMensal({ meses }: { meses: Mes[] }) {
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={m.l} x2={m.l + w} y1={y(t)} y2={y(t)} stroke={COR_GRADE} strokeWidth={t === 0 ? 1.5 : 1} />
-                <text x={m.l - 10} y={y(t)} dy="0.32em" textAnchor="end" fontSize="12" fill={COR_EIXO}>
+                <text x={m.l - 10} y={y(t)} dy="0.32em" textAnchor="end" fontSize="13" fill={COR_EIXO}>
                   {reaisCurto(t)}
                 </text>
               </g>
@@ -105,7 +105,7 @@ export function GraficoMensal({ meses }: { meses: Mes[] }) {
                   <BarraVertical x={cx - barra - 1} topo={y(mes.entrada)} base={y(0)} largura={barra} cor={COR_ENTRADA} tracejada={mes.parcial} />
                   <BarraVertical x={cx + 1} topo={y(mes.saida)} base={y(0)} largura={barra} cor={COR_SAIDA} tracejada={mes.parcial} />
                   {i % pularRotulo === 0 && (
-                    <text x={cx} y={altura - 8} textAnchor="middle" fontSize="12" fill={COR_EIXO}>
+                    <text x={cx} y={altura - 8} textAnchor="middle" fontSize="13" fill={COR_EIXO}>
                       {rotuloMes(mes.mes)}
                       {mes.parcial ? "*" : ""}
                     </text>
@@ -133,13 +133,13 @@ export function GraficoMensal({ meses }: { meses: Mes[] }) {
             <LinhaDica cor={COR_ENTRADA} rotulo="Faturamento" valor={reais(atual.entrada)} />
             <LinhaDica cor={COR_SAIDA} rotulo="Despesas" valor={reais(atual.saida)} />
             <div className="mt-1.5 flex justify-between gap-4 border-t border-linha pt-1.5">
-              <span className="text-apagado">{atual.entrada - atual.saida >= 0 ? "▲ Sobra" : "▼ Falta"}</span>
+              <span className="text-apagado">{atual.entrada - atual.saida >= 0 ? "Lucro" : "Prejuízo"}</span>
               <span className="font-semibold tabular-nums">{reais(atual.entrada - atual.saida)}</span>
             </div>
           </Dica>
         )}
       </div>
-      {meses.some((x) => x.parcial) && <p className="mt-2 text-xs text-apagado">* Mês em andamento (barras tracejadas).</p>}
+      {meses.some((x) => x.parcial) && <p className="mt-2 text-xs text-apagado">* Mês ainda em andamento.</p>}
     </div>
   );
 }
@@ -182,14 +182,14 @@ export function GraficoResultado({ meses }: { meses: Mes[] }) {
   const y = (v: number) => m.t + ((hi - v) / (hi - lo || 1)) * h;
   const coluna = w / Math.max(meses.length, 1);
   const barra = Math.max(Math.min(coluna - 8, 28), 3);
-  const pularRotulo = coluna < 34 ? Math.ceil(34 / coluna) : 1;
+  const pularRotulo = coluna < 48 ? Math.ceil(48 / coluna) : 1;
 
   return (
     <div>
       <Legenda
         itens={[
-          { cor: COR_LUCRO, rotulo: "▲ Sobrou" },
-          { cor: COR_PREJUIZO, rotulo: "▼ Faltou" },
+          { cor: COR_LUCRO, rotulo: "Lucro" },
+          { cor: COR_PREJUIZO, rotulo: "Prejuízo" },
         ]}
       />
       <div ref={ref} className="relative mt-4" onMouseLeave={() => setFoco(null)}>
@@ -198,7 +198,7 @@ export function GraficoResultado({ meses }: { meses: Mes[] }) {
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={m.l} x2={m.l + w} y1={y(t)} y2={y(t)} stroke={COR_GRADE} strokeWidth={t === 0 ? 1.5 : 1} />
-                <text x={m.l - 10} y={y(t)} dy="0.32em" textAnchor="end" fontSize="12" fill={COR_EIXO}>
+                <text x={m.l - 10} y={y(t)} dy="0.32em" textAnchor="end" fontSize="13" fill={COR_EIXO}>
                   {reaisCurto(t)}
                 </text>
               </g>
@@ -224,7 +224,7 @@ export function GraficoResultado({ meses }: { meses: Mes[] }) {
                       <path d={d} fill={cor} />
                     ))}
                   {i % pularRotulo === 0 && (
-                    <text x={cx} y={altura - 8} textAnchor="middle" fontSize="12" fill={COR_EIXO}>
+                    <text x={cx} y={altura - 8} textAnchor="middle" fontSize="13" fill={COR_EIXO}>
                       {rotuloMes(mes.mes)}
                       {mes.parcial ? "*" : ""}
                     </text>
@@ -239,11 +239,11 @@ export function GraficoResultado({ meses }: { meses: Mes[] }) {
           <Dica x={m.l + coluna * foco + coluna / 2} largura={largura}>
             <p className="font-bold">{rotuloMes(meses[foco].mes, true)}</p>
             <p className="mt-1 flex justify-between gap-4">
-              <span className="text-apagado">{vals[foco] >= 0 ? "▲ Sobrou" : "▼ Faltou"}</span>
+              <span className="text-apagado">{vals[foco] >= 0 ? "Lucro" : "Prejuízo"}</span>
               <span className="font-semibold tabular-nums">{reais(Math.abs(vals[foco]))}</span>
             </p>
             <p className="mt-0.5 flex justify-between gap-4">
-              <span className="text-apagado">Margem</span>
+              <span className="text-apagado">Margem de lucro</span>
               <span className="font-semibold tabular-nums">
                 {meses[foco].entrada ? `${((vals[foco] / meses[foco].entrada) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—"}
               </span>
@@ -256,22 +256,26 @@ export function GraficoResultado({ meses }: { meses: Mes[] }) {
 }
 
 /** Barras horizontais de uma só cor, com o valor e a fatia ao lado. */
-export function BarrasCategoria({ itens, cor }: { itens: { categoria: string; total: number }[]; cor: string }) {
+export function BarrasCategoria({ itens: todos, cor, limite = 6 }: { itens: { categoria: string; total: number }[]; cor: string; limite?: number }) {
+  const itens =
+    todos.length > limite
+      ? [...todos.slice(0, limite - 1), { categoria: "Outras", total: todos.slice(limite - 1).reduce((s, i) => s + i.total, 0) }]
+      : todos;
   const max = Math.max(...itens.map((i) => i.total), 1);
   const soma = itens.reduce((s, i) => s + i.total, 0) || 1;
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col gap-4">
       {itens.map((i) => (
-        <li key={i.categoria} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto]">
-          <span className="truncate text-sm text-apagado" title={i.categoria}>
-            {i.categoria}
-          </span>
-          <span className="block h-3.5">
-            <span className="block h-full rounded-r-[4px]" style={{ width: `${(i.total / max) * 100}%`, minWidth: 3, background: cor }} />
-          </span>
-          <span className="whitespace-nowrap text-right text-sm font-semibold tabular-nums">
-            {reaisCurto(i.total)} <span className="font-normal text-apagado">· {Math.round((i.total / soma) * 100)}%</span>
-          </span>
+        <li key={i.categoria}>
+          <div className="flex items-baseline justify-between gap-3 text-[15px]">
+            <span className="truncate">{i.categoria}</span>
+            <span className="whitespace-nowrap font-semibold tabular-nums">
+              {reais(i.total)} <span className="font-normal text-apagado">· {Math.round((i.total / soma) * 100)}%</span>
+            </span>
+          </div>
+          <div className="mt-1.5 h-2.5 rounded-full bg-placa-2">
+            <div className="h-full rounded-full" style={{ width: `${(i.total / max) * 100}%`, minWidth: 4, background: cor }} />
+          </div>
         </li>
       ))}
     </ul>

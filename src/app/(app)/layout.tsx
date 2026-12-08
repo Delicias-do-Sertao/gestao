@@ -37,8 +37,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   }
 
   const itens: ItemNav[] = [
-    ...(sessao.temAreas ? [{ href: "/", rotulo: "Painel" }] : []),
     ...(sessao.financas !== "nenhum" ? [{ href: "/financas", rotulo: "Finanças" }] : []),
+    ...(sessao.temAreas ? [{ href: "/", rotulo: "Painel" }] : []),
     ...AREAS.filter((a) => sessao.acesso[a] !== "nenhum").map((a) => ({ href: `/area/${a}`, rotulo: AREA_INFO[a].nome, grupo: "Áreas" })),
     ...(sessao.temAreas
       ? [
@@ -54,7 +54,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <aside className="relative border-b border-linha bg-[#0b0908] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
         <div className="faixa hidden lg:block" />
         <div className="flex items-center justify-between px-4 py-4 lg:px-5 lg:py-6">
-          <Link href={sessao.temAreas ? "/" : "/financas"} aria-label="Início">
+          <Link href={sessao.financas !== "nenhum" ? "/financas" : "/"} aria-label="Início">
             <Marca />
           </Link>
           <details className="lg:hidden">

@@ -37,7 +37,7 @@ export async function proxy(request: NextRequest) {
   }
   if (logado && publica) {
     const destino = request.nextUrl.clone();
-    destino.pathname = "/";
+    destino.pathname = "/financas";
     destino.search = "";
     return NextResponse.redirect(destino);
   }

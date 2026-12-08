@@ -12,7 +12,8 @@ export async function entrar(_prev: { erro?: string } | undefined, formData: For
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
   if (error) return { erro: "E-mail ou senha incorretos." };
-  redirect("/");
+  // Abre direto em Finanças; quem não tem acesso a Finanças é levado ao painel.
+  redirect("/financas");
 }
 
 export async function sair() {
