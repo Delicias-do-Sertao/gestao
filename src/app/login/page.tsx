@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Marca } from "@/components/marca";
-import { FormLogin } from "./form";
+import { FormLogin, EsqueciSenha } from "./form";
+import { LinkDoEmail } from "./link-email";
 
 export const metadata: Metadata = { title: "Entrar" };
 
@@ -19,7 +20,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
               Seu acesso está desativado. Fale com o administrador.
             </p>
           )}
+          {erro === "link" && (
+            <p role="alert" className="mt-4 rounded-md border border-alerta/40 bg-alerta/10 px-3 py-2 text-sm">
+              Esse link expirou ou já foi usado. Peça outro abaixo.
+            </p>
+          )}
+          <LinkDoEmail />
           <FormLogin />
+          <EsqueciSenha />
         </div>
       </div>
     </main>
