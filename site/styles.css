@@ -1,0 +1,147 @@
+/* Delícias do Sertão — landing page. Mobile-first. */
+@font-face{font-family:"Londrina Solid";font-weight:900;font-display:swap;src:url(/fonts/londrina-solid-900.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(/fonts/archivo-wdth.woff2) format("woff2")}
+
+:root{
+  --creme:#FFEED9; --couro:#2A1601; --couro-2:#6B4A2E;
+  --amarelo:#FFB31E; --laranja:#FF6614; --areia:#EBC58F; --areia-clara:#F7DDBE; --claro-sobre-escuro:#F2D3AE;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--creme);color:var(--couro);font:400 18px/1.5 Archivo,system-ui,sans-serif}
+img,svg{display:block;max-width:100%}
+a{color:inherit}
+h1,h2,h3{text-wrap:balance;margin:0}
+p{margin:0;text-wrap:pretty}
+:focus-visible{outline:3px solid var(--couro);outline-offset:3px}
+.escuro :focus-visible,.rodape :focus-visible{outline-color:var(--amarelo)}
+.casas rect:not([fill]),.casas circle:not([fill]),.origem__casas rect:not([fill]),.loja__casa rect:not([fill]){fill:var(--couro)}
+
+.pular{position:absolute;left:-999px;top:8px;background:var(--couro);color:var(--creme);padding:10px 14px;z-index:20}
+.pular:focus{left:8px}
+
+.caixa{max-width:1240px;margin:0 auto;padding-left:20px;padding-right:20px}
+.disp{font-family:"Londrina Solid",Impact,sans-serif;font-weight:900;text-transform:uppercase;line-height:.92;letter-spacing:.005em}
+.larga{font-stretch:125%;font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+.meta{font-stretch:125%;font-weight:500;text-transform:uppercase;letter-spacing:.28em;font-size:13px}
+.meta--clara{color:var(--claro-sobre-escuro)}
+.texto-grande{font-size:19px}
+.link-forte{font-weight:700;text-underline-offset:4px;padding:12px 0;display:inline-block}
+
+.botao{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 22px;font-stretch:125%;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:15px;text-decoration:none;transition:transform .15s ease-out}
+.botao:hover{transform:translateY(-2px)}
+.botao svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.botao--escuro{background:var(--couro);color:var(--creme)}
+.botao--laranja{background:var(--laranja);color:var(--couro)}
+.botao--grande{min-height:60px;padding:0 28px;font-size:16px}
+.so-grande{display:none}
+
+/* topo */
+.topo{background:var(--creme);position:sticky;top:0;z-index:10;border-bottom:2px solid var(--couro)}
+.topo__linha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;padding-bottom:10px}
+.topo__logo img{height:48px;width:auto}
+.menu{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;font-weight:700;font-size:16px;padding-bottom:4px}
+.menu::-webkit-scrollbar{display:none}
+.menu a{flex:none;text-decoration:none;padding:8px 0 10px}
+
+/* abertura */
+.abertura{display:flex;flex-direction:column;gap:36px;padding-top:32px;padding-bottom:56px}
+.abertura__texto{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+.abertura__selo{font-size:14px}
+.abertura__titulo{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:clamp(44px,13vw,92px)}
+.faixa{display:inline-block;padding:.08em .22em .02em}
+.faixa--amarela{background:var(--amarelo)}
+.faixa--laranja{background:var(--laranja)}
+.abertura__sub{font-size:19px;max-width:30em}
+.abertura__acoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:6px}
+.casas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.casas svg{width:100%;height:auto}
+
+/* seções */
+.secao{padding-top:56px;padding-bottom:56px;display:flex;flex-direction:column;gap:28px}
+.secao__cabeca{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
+.titulo-secao{font-size:clamp(42px,11vw,80px)}
+.escuro{background:var(--couro);color:var(--creme)}
+.amarelo{background:var(--amarelo)}
+
+.categorias{display:grid;grid-template-columns:1fr;gap:12px}
+.categoria{display:flex;flex-direction:column;justify-content:space-between;gap:28px;min-height:170px;padding:22px;color:var(--couro);text-decoration:none;font-weight:600;font-size:16px;transition:transform .15s ease-out}
+.categoria:hover{transform:translateY(-3px)}
+.categoria .disp{font-size:44px}
+.categoria--amarela{background:var(--amarelo)}
+.categoria--laranja{background:var(--laranja)}
+
+.produtos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 14px}
+.produto{display:flex;flex-direction:column;gap:4px}
+.produto__foto{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.produto__foto svg{width:68%}
+.produto__foto--amarela{background:var(--amarelo)}
+.produto__foto--laranja{background:var(--laranja)}
+.produto__foto--areia{background:var(--areia-clara)}
+.produto h3{font-size:19px;font-weight:800;line-height:1.2}
+.produto__origem{font-stretch:125%;text-transform:uppercase;letter-spacing:.14em;font-size:12px;color:var(--couro-2)}
+.produto__preco{font-weight:700;font-size:16px}
+
+.origem{gap:32px}
+.origem__texto{display:flex;flex-direction:column;gap:14px}
+.origem__casas{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.origem__casas li{display:flex;flex-direction:column;gap:8px}
+.origem__casas .larga{font-size:13px;line-height:1.25}
+
+.passos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:14px}
+.passos li{display:flex;flex-direction:column;gap:8px;padding:22px;border:3px solid var(--couro)}
+.passo__n{font-size:64px;color:var(--laranja)}
+.passos .larga{font-size:17px}
+#pedir .botao{align-self:stretch}
+
+.loja{gap:28px}
+.loja__casa svg{width:100%;height:auto}
+.loja__texto{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+
+/* rodapé */
+.rodape{background:var(--couro);color:var(--creme);padding-bottom:96px}
+.rodape__linha{display:flex;flex-direction:column;gap:26px;padding-top:40px;padding-bottom:40px;font-size:17px}
+.rodape__logo{height:64px;width:auto}
+.rodape__rotulo{color:var(--amarelo);font-size:13px;margin-bottom:6px}
+.rodape a{text-underline-offset:3px}
+
+/* botão fixo no celular */
+.flutuante{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;background:var(--laranja);color:var(--couro);font-stretch:125%;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:15px;text-decoration:none;box-shadow:0 8px 24px rgba(42,22,1,.25)}
+.flutuante svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* tablet */
+@media (min-width:700px){
+  .categorias{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .produtos{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 20px}
+  .passos{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #pedir .botao{align-self:flex-start}
+  .rodape__linha{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:flex-start}
+  .origem__casas .larga{font-size:15px}
+}
+
+/* computador */
+@media (min-width:1000px){
+  body{font-size:18px}
+  .topo__linha{padding-top:14px;padding-bottom:14px}
+  .topo__logo img{height:60px}
+  .topo{border-bottom:0}
+  .menu{padding-bottom:8px}
+  .so-grande{display:inline}
+  .abertura{flex-direction:row;align-items:center;gap:48px;padding-top:40px;padding-bottom:72px}
+  .abertura__texto{flex:1 1 640px;min-width:0}
+  .abertura__titulo{font-size:clamp(64px,6.4vw,88px)}
+  .faixa--laranja{margin-left:40px}
+  .casas{flex:1 1 380px;min-width:0}
+  .secao{padding-top:72px;padding-bottom:72px;gap:36px}
+  .categorias{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .categoria{min-height:260px;padding:26px}
+  .categoria .disp{font-size:52px}
+  .origem{flex-direction:row;align-items:flex-end;gap:40px}
+  .origem__texto{flex:1 1 420px;min-width:0}
+  .origem__casas{flex:1 1 480px;min-width:0;gap:12px}
+  .loja{flex-direction:row;align-items:center;gap:48px}
+  .loja__casa{flex:1 1 480px;min-width:0}
+  .loja__texto{flex:1 1 380px;min-width:0}
+  .flutuante{display:none}
+  .rodape{padding-bottom:0}
+}
