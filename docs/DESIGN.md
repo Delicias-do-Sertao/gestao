@@ -3,10 +3,10 @@ version: alpha
 name: Delícias do Sertão
 description: Loja de produtos regionais do sertão do RN, desde 2005. Popular, nordestino e moderno — placa pintada à mão, cor chapada amarela e laranja, fachadas de casas do interior. Mobile-first, muito legível para público mais velho.
 colors:
-  primary: "#FF6614"
-  on-primary: "#2A1601"
-  primary-hover: "#E5540A"
-  secondary: "#FFB31E"
+  primary: "#B8400A"
+  on-primary: "#FFEED9"
+  primary-hover: "#963307"
+  secondary: "#D9A03F"
   on-secondary: "#2A1601"
   tertiary: "#EBC58F"
   on-tertiary: "#2A1601"
@@ -241,14 +241,14 @@ Delícias do Sertão é uma loja de produtos regionais do sertão do RN, com bal
 
 ## Colors
 
-- **Laranja (#FF6614) — primary:** ação principal ("Fazer pedido", "Ver os produtos") e segunda faixa de título. Texto sobre laranja é sempre couro, nunca branco.
-- **Amarelo (#FFB31E) — secondary:** a cor-mãe da marca. Primeira faixa de título, blocos de categoria e seções inteiras.
+- **Laranja (#B8400A) — primary:** ação principal ("Fazer pedido", "Ver os produtos") e segunda faixa de título. Texto sobre laranja é creme.
+- **Amarelo (#D9A03F) — secondary:** a cor-mãe da marca. Primeira faixa de título, blocos de categoria e seções inteiras.
 - **Areia (#EBC58F) — tertiary:** terceira cor das fachadas.
 - **Creme (#FFEED9) — background:** fundo da página. Nunca branco puro.
 - **Couro (#2A1601) — on-surface / inverse-surface:** todo o texto, os contornos de 3px e as seções escuras (catálogo, rodapé). Nunca preto puro.
 - **Verde (#0B864F) — success:** só no cacto do logo e para sucesso ou lucro.
 - **Regras:**
-  - Laranja nunca é cor de texto sobre creme.
+  - Laranja (o mesmo do logo) pode ser texto sobre creme; texto sobre laranja é creme.
   - As seções alternam fundos inteiros: creme, couro, creme, amarelo, creme, couro.
   - Nada de azul, roxo, rosa ou vermelho vivo.
   - O tema escuro (`colors.dark`) é só para o painel interno de gestão.
@@ -298,7 +298,7 @@ Direta, próxima, como o atendente do balcão: "Você escolhe, a gente pesa, sep
 
 ## Components
 
-- **button-primary:** laranja, texto couro, Archivo larga em caixa alta, reto, 52px (60px no fim do fluxo).
+- **button-primary:** laranja, texto creme, Archivo larga em caixa alta, reto, 52px (60px no fim do fluxo).
 - **button-dark:** couro, texto creme. Fica no cabeçalho.
 - **title-band-1 e title-band-2:** linhas do título da abertura, cada uma numa faixa de cor (amarela, depois laranja), com a segunda levemente recuada.
 - **category-block:** bloco de cor inteiro, com o nome em Londrina no alto e a descrição embaixo. O bloco todo é o link.
@@ -317,7 +317,7 @@ Direta, próxima, como o atendente do balcão: "Você escolhe, a gente pesa, sep
 
 **Não faça**
 - Arco-íris de cores (azul, roxo, rosa, verde-limão), degradê, sombra ou canto arredondado.
-- Texto branco sobre amarelo ou laranja, ou texto laranja sobre creme.
+- Texto branco sobre amarelo, ou texto couro sobre laranja.
 - Bandeirinha de São João, chapéu de cangaceiro, cacto com rosto, emoji ou clip-art.
 - Foto de banco de imagem ou xilogravura falsa.
 - Texto do site abaixo de 16px.
