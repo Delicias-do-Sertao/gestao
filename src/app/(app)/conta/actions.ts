@@ -17,7 +17,7 @@ export async function trocarSenha(_prev: { erro?: string; ok?: boolean } | undef
   }
   if (s.trocarSenha) {
     await supabase.rpc("marcar_senha_trocada");
-    redirect(s.financas !== "nenhum" ? "/financas" : "/");
+    redirect("/financas");
   }
   return { ok: true };
 }

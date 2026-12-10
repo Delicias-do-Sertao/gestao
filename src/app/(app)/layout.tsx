@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     );
   }
 
-  // Por enquanto o sistema é só o dashboard de faturamento (as outras telas seguem no código, fora do menu).
+  // O sistema é só o dashboard de faturamento.
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-forte">
@@ -40,21 +40,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" aria-label="Início">
             <Marca compacta />
           </Link>
-          <nav aria-label="Conta" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] font-semibold">
-            {sessao.papel === "admin" && (
-              <Link href="/admin" className="py-2 underline-offset-4 hover:underline">
-                Usuários
-              </Link>
-            )}
-            <Link href="/conta" className="py-2 underline-offset-4 hover:underline">
-              Minha conta
-            </Link>
-            <form action={sair}>
-              <button type="submit" className="cursor-pointer py-2 font-semibold underline-offset-4 hover:underline">
-                Sair
-              </button>
-            </form>
-          </nav>
+          <form action={sair}>
+            <button type="submit" className="cursor-pointer py-2 text-[15px] font-semibold underline-offset-4 hover:underline">
+              Sair
+            </button>
+          </form>
         </div>
       </header>
       <main className="flex-1">{children}</main>

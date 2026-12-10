@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
 import { exigirSessao } from "@/lib/auth";
-import { Cabecalho } from "@/components/ui";
 import { TrocarSenha } from "./form";
 
-export const metadata: Metadata = { title: "Minha conta" };
+export const metadata: Metadata = { title: "Nova senha" };
 
+// Fora do menu: só é aberta pelo link de "Esqueci minha senha".
 export default async function ContaPage() {
-  const s = await exigirSessao();
+  await exigirSessao();
   return (
-    <>
-      <Cabecalho titulo="Minha conta" descricao={`${s.nome} · ${s.email}`} />
-      <div className="max-w-md px-5 py-8 lg:px-10">
-        <TrocarSenha />
-      </div>
-    </>
+    <div className="mx-auto flex max-w-md flex-col gap-6 px-5 py-10">
+      <h1 className="text-2xl font-extrabold">Nova senha</h1>
+      <TrocarSenha obrigatoria />
+    </div>
   );
 }
