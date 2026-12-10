@@ -1,27 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  --color-chao: #0e0c0a;
-  --color-placa: #17130f;
-  --color-placa-2: #201a15;
-  --color-linha: #2e2620;
-  --color-texto: #f2e9da;
-  --color-apagado: #a8998b;
-  --color-laranja: #e07b24;
-  --color-laranja-escuro: #c2671a;
-  --color-terra: #c2562a;
-  --color-cacto: #5fa36d;
-  --color-alerta: #e8685a;
-  --color-ambar: #e2b34a;
+  /* Sistema interno: preto e branco, sem enfeite. */
+  --color-chao: #ffffff;
+  --color-placa: #ffffff;
+  --color-placa-2: #f2f2f2;
+  --color-linha: #dddddd;
+  --color-forte: #111111;
+  --color-texto: #111111;
+  --color-apagado: #595959;
+  --color-laranja: #111111;
+  --color-laranja-escuro: #000000;
+  --color-terra: #111111;
+  --color-cacto: #111111;
+  --color-alerta: #b3261e;
+  --color-ambar: #595959;
 
   --font-sans: var(--font-corpo), system-ui, sans-serif;
-  --font-titulo: var(--font-display), Georgia, serif;
+  --font-titulo: var(--font-corpo), system-ui, sans-serif;
 }
 
 html {
-  color-scheme: dark;
-  accent-color: var(--color-laranja);
-  scrollbar-color: var(--color-linha) var(--color-chao);
+  color-scheme: light;
+  accent-color: #111111;
 }
 
 body {
@@ -31,26 +32,23 @@ body {
 }
 
 ::selection {
-  background: var(--color-laranja);
-  color: #1a120b;
+  background: #111111;
+  color: #ffffff;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-laranja);
-  outline-offset: 2px;
+  outline: 3px solid #111111;
+  outline-offset: 3px;
 }
+
+.larga { font-stretch: 125%; text-transform: uppercase; }
+.num { font-variant-numeric: tabular-nums; }
 
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
 
-/* Faixa em zigue-zague: a assinatura visual da Delícias, aqui em tom escuro. */
-.faixa {
-  height: 8px;
-  background:
-    linear-gradient(135deg, var(--color-terra) 25%, transparent 25%) -4px 0 / 8px 8px,
-    linear-gradient(225deg, var(--color-terra) 25%, transparent 25%) -4px 0 / 8px 8px,
-    var(--color-chao);
-}
+/* A faixa vira uma linha preta fina. */
+.faixa { height: 1px; background: #111111; }
 
 /* Markdown renderizado (respostas da IA e notas) */
 .prosa { line-height: 1.6; }
@@ -62,7 +60,7 @@ p { text-wrap: pretty; }
 .prosa ol { list-style: decimal; padding-left: 1.25rem; }
 .prosa li + li { margin-top: 0.25em; }
 .prosa a { color: var(--color-laranja); text-decoration: underline; text-underline-offset: 3px; }
-.prosa strong { color: #fff6e8; }
+.prosa strong { color: #000000; }
 .prosa code { background: var(--color-placa-2); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
 .prosa pre { background: var(--color-placa-2); padding: 0.75rem; border-radius: 6px; overflow-x: auto; }
 .prosa table { width: 100%; border-collapse: collapse; font-size: 0.95em; display: block; overflow-x: auto; }
@@ -74,16 +72,16 @@ p { text-wrap: pretty; }
 /* Componentes base */
 @layer components {
   .campo {
-    @apply min-h-11 w-full rounded-md border border-linha bg-placa px-3 py-2 text-base font-normal text-texto placeholder:text-apagado/70 focus:border-laranja focus:outline-none;
+    @apply min-h-11 w-full rounded-sm border border-[#8c8c8c] bg-placa px-3 py-2 text-base font-normal text-texto placeholder:text-apagado focus:border-forte focus:outline-none;
   }
   .botao-primario {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-laranja px-4 font-bold text-[#1a120b] transition-colors hover:bg-laranja-escuro disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-none bg-laranja px-4 font-bold text-white transition-colors hover:bg-laranja-escuro disabled:cursor-not-allowed disabled:opacity-60;
   }
   .botao {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-linha bg-placa px-4 font-semibold text-texto transition-colors hover:bg-placa-2 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-none border border-forte bg-placa px-4 font-semibold text-texto transition-colors hover:bg-placa-2 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .botao-pequeno {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-linha bg-placa px-3 text-sm font-semibold text-texto transition-colors hover:bg-placa-2 disabled:opacity-60;
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-none border border-forte bg-placa px-3 text-sm font-semibold text-texto transition-colors hover:bg-placa-2 disabled:opacity-60;
   }
   .rotulo {
     @apply text-xs font-semibold uppercase tracking-[0.12em] text-apagado;

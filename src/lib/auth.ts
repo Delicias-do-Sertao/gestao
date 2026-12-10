@@ -89,6 +89,6 @@ export async function exigirEmpresa(): Promise<Sessao> {
 
 export async function exigirFinancas(): Promise<{ sessao: Sessao; podeEditar: boolean }> {
   const sessao = await exigirSessao();
-  if (sessao.financas === "nenhum") redirect(sessao.temAreas ? "/" : "/conta");
+  if (sessao.financas === "nenhum") redirect("/conta");
   return { sessao, podeEditar: sessao.financas === "edicao" };
 }

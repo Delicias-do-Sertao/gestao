@@ -1,12 +1,8 @@
 import Link from "next/link";
 import { exigirSessao } from "@/lib/auth";
-import { AREAS, AREA_INFO } from "@/lib/areas";
 import { Marca } from "@/components/marca";
-import { Nav, type ItemNav } from "@/components/nav";
 import { sair } from "@/app/login/actions";
 import { TrocarSenha } from "./conta/form";
-
-const ROTULO_PAPEL = { admin: "Administrador", gestor: "Gestor", colaborador: "Colaborador" } as const;
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const sessao = await exigirSessao();
@@ -36,58 +32,32 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     );
   }
 
-  const itens: ItemNav[] = [
-    ...(sessao.financas !== "nenhum" ? [{ href: "/financas", rotulo: "Finanças" }] : []),
-    ...(sessao.temAreas ? [{ href: "/", rotulo: "Painel" }] : []),
-    ...AREAS.filter((a) => sessao.acesso[a] !== "nenhum").map((a) => ({ href: `/area/${a}`, rotulo: AREA_INFO[a].nome, grupo: "Áreas" })),
-    ...(sessao.temAreas
-      ? [
-          { href: "/acoes", rotulo: "Plano de ação", grupo: "Empresa" },
-          { href: "/memoria", rotulo: "Memória", grupo: "Empresa" },
-        ]
-      : []),
-    ...(sessao.papel === "admin" ? [{ href: "/admin", rotulo: "Usuários e acessos", grupo: "Empresa" }] : []),
-  ];
-
+  // Por enquanto o sistema é só o dashboard de faturamento (as outras telas seguem no código, fora do menu).
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
-      <aside className="relative border-b border-linha bg-[#0b0908] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
-        <div className="faixa hidden lg:block" />
-        <div className="flex items-center justify-between px-4 py-4 lg:px-5 lg:py-6">
-          <Link href={sessao.financas !== "nenhum" ? "/financas" : "/"} aria-label="Início">
-            <Marca />
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-forte">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3.5">
+          <Link href="/" aria-label="Início">
+            <Marca compacta />
           </Link>
-          <details className="lg:hidden">
-            <summary className="botao-pequeno cursor-pointer list-none">Menu</summary>
-            <div className="absolute inset-x-0 z-20 mt-3 border-y border-linha bg-[#0b0908] px-4 py-4">
-              <Nav itens={itens} />
-              <form action={sair} className="mt-4 border-t border-linha pt-4">
-                <button type="submit" className="botao-pequeno">
-                  Sair ({sessao.nome})
-                </button>
-              </form>
-            </div>
-          </details>
-        </div>
-        <div className="hidden flex-1 overflow-y-auto px-3 lg:block">
-          <Nav itens={itens} />
-        </div>
-        <div className="hidden border-t border-linha px-5 py-4 lg:block">
-          <p className="truncate text-sm font-semibold">{sessao.nome}</p>
-          <p className="text-xs text-apagado">{ROTULO_PAPEL[sessao.papel]}</p>
-          <div className="mt-3 flex gap-4">
-            <Link href="/conta" className="text-sm font-semibold text-apagado underline-offset-4 hover:text-texto hover:underline">
+          <nav aria-label="Conta" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] font-semibold">
+            {sessao.papel === "admin" && (
+              <Link href="/admin" className="py-2 underline-offset-4 hover:underline">
+                Usuários
+              </Link>
+            )}
+            <Link href="/conta" className="py-2 underline-offset-4 hover:underline">
               Minha conta
             </Link>
             <form action={sair}>
-              <button type="submit" className="text-sm font-semibold text-apagado underline-offset-4 hover:text-texto hover:underline">
+              <button type="submit" className="cursor-pointer py-2 font-semibold underline-offset-4 hover:underline">
                 Sair
               </button>
             </form>
-          </div>
+          </nav>
         </div>
-      </aside>
-      <main className="min-w-0 flex-1">{children}</main>
+      </header>
+      <main className="flex-1">{children}</main>
     </div>
   );
 }

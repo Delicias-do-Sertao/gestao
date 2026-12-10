@@ -2,246 +2,157 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirFinancas } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { dataCurta } from "@/components/ui";
-import { GraficoMensal, GraficoResultado, BarrasCategoria, COR_ENTRADA, COR_SAIDA } from "@/components/graficos";
-import {
-  PERIODOS,
-  hojeNatal,
-  intervalo,
-  lerPeriodo,
-  porCategoria,
-  reais,
-  reaisCentavos,
-  rotuloMes,
-  serieMensal,
-  variacao,
-  type LinhaMensal,
-  type Periodo,
-} from "@/lib/financas";
-import { NovoLancamento } from "./novo";
-import { excluirLancamento } from "./actions";
+import { hojeNatal } from "@/lib/financas";
+import { GraficoFaturamento, type MesFat } from "./grafico";
 
-export const metadata: Metadata = { title: "Finanças" };
+export const metadata: Metadata = { title: "Faturamento mensal" };
 
-const COMPARACAO: Record<Periodo, string | null> = {
-  "12m": "vs. 12 meses anteriores",
-  "2026": "vs. mesmo período de 2025",
-  "2025": "vs. 2024",
-  tudo: null,
-};
+const NOMES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const CURTOS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
-const pct = (v: number) => `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+const reais = (n: number) => "R$ " + Math.round(n).toLocaleString("pt-BR");
+function pct(a: number, b: number): string {
+  if (!b) return "—";
+  const d = ((a - b) / b) * 100;
+  return (d >= 0 ? "+" : "−") + Math.abs(d).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
+}
 
-export default async function FinancasPage({ searchParams }: PageProps<"/financas">) {
-  const { podeEditar } = await exigirFinancas();
-  const periodo = lerPeriodo((await searchParams).periodo);
+export default async function FaturamentoPage({ searchParams }: PageProps<"/financas">) {
+  await exigirFinancas();
   const supabase = await createClient();
-
-  const [{ data: brutas }, { data: recentes }] = await Promise.all([
-    supabase.from("lancamentos_mensal").select("mes, tipo, categoria, total, simulado").order("mes").range(0, 4999),
-    supabase.from("lancamentos").select("id, tipo, data, valor, categoria, descricao, origem").order("data", { ascending: false }).order("created_at", { ascending: false }).limit(10),
-  ]);
-
-  const linhas: LinhaMensal[] = (brutas ?? []).map((l) => ({ ...l, total: Number(l.total) })) as LinhaMensal[];
   const hoje = hojeNatal();
-  const { inicio, fim, anterior } = intervalo(periodo, hoje.mes, linhas[0]?.mes ?? null);
-  const meses = serieMensal(linhas, inicio, fim, hoje.mes);
-  const mesesAnt = serieMensal(linhas, anterior.inicio, anterior.fim, hoje.mes);
+  const anoAtual = Number(hoje.mes.slice(0, 4));
+  const mesAtual = Number(hoje.mes.slice(5, 7)) - 1;
 
-  const soma = (xs: typeof meses, k: "entrada" | "saida") => xs.reduce((s, x) => s + x[k], 0);
-  const faturamento = soma(meses, "entrada");
-  const despesas = soma(meses, "saida");
-  const lucro = faturamento - despesas;
-  const margem = faturamento ? lucro / faturamento : 0;
-  const fatAnt = soma(mesesAnt, "entrada");
-  const despAnt = soma(mesesAnt, "saida");
-  const lucroAnt = fatAnt - despAnt;
-  const comparar = COMPARACAO[periodo] && (fatAnt > 0 || despAnt > 0) ? COMPARACAO[periodo] : null;
+  const { data } = await supabase
+    .from("lancamentos_mensal")
+    .select("mes, total, simulado")
+    .eq("tipo", "entrada")
+    .order("mes")
+    .range(0, 4999);
 
-  const simulado = linhas.some((l) => l.simulado && l.mes >= inicio && l.mes <= fim);
-  const vazio = faturamento === 0 && despesas === 0;
-  const hojeIso = `${hoje.mes.slice(0, 8)}${String(hoje.dia).padStart(2, "0")}`;
+  // Soma por ano e mês (a view separa por categoria).
+  const porAno = new Map<number, number[]>();
+  let simulado = false;
+  for (const l of data ?? []) {
+    const a = Number(String(l.mes).slice(0, 4));
+    const m = Number(String(l.mes).slice(5, 7)) - 1;
+    if (!porAno.has(a)) porAno.set(a, Array(12).fill(0));
+    porAno.get(a)![m] += Number(l.total);
+    if (l.simulado) simulado = true;
+  }
+  const anos = [...porAno.keys()].sort((a, b) => a - b);
+  const pedido = Number((await searchParams).ano);
+  const ano = anos.includes(pedido) ? pedido : anos.includes(anoAtual) ? anoAtual : (anos.at(-1) ?? anoAtual);
+
+  const v = porAno.get(ano) ?? Array(12).fill(0);
+  const ant = porAno.get(ano - 1) ?? null;
+  const parcial = ano === anoAtual ? mesAtual : -1;
+  const ultimoComDado = ano < anoAtual ? 11 : ano === anoAtual ? mesAtual : -1;
+
+  const fechados = v.map((x, i) => ({ x, i })).filter((o) => o.i !== parcial && o.i <= ultimoComDado && o.x > 0);
+  const total = v.reduce((s, x) => s + x, 0);
+  const media = fechados.length ? fechados.reduce((s, o) => s + o.x, 0) / fechados.length : 0;
+  const melhor = fechados.length ? fechados.reduce((a, b) => (b.x > a.x ? b : a)) : null;
+  const n = parcial >= 0 ? parcial : 12;
+  const totN = v.slice(0, n).reduce((s, x) => s + x, 0);
+  const antN = ant ? ant.slice(0, n).reduce((s, x) => s + x, 0) : 0;
+
+  const meses: MesFat[] = v.map((x, i) => ({
+    nome: NOMES[i],
+    curto: CURTOS[i],
+    valor: x,
+    parcial: i === parcial,
+    futuro: i > ultimoComDado,
+  }));
+  const selecionadoInicial = parcial > 0 ? parcial - 1 : Math.max(0, Math.min(11, ultimoComDado));
+  const vazio = total === 0;
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-8 lg:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-titulo text-3xl">Finanças</h1>
-        <nav aria-label="Período" className="flex flex-wrap gap-1 rounded-md border border-linha bg-placa p-1">
-          {(Object.keys(PERIODOS) as Periodo[]).map((p) => (
-            <Link
-              key={p}
-              href={p === "12m" ? "/financas" : `/financas?periodo=${p}`}
-              aria-current={p === periodo ? "page" : undefined}
-              className={`rounded px-3.5 py-2 text-[15px] font-semibold ${p === periodo ? "bg-laranja text-[#1a120b]" : "text-apagado hover:text-texto"}`}
-            >
-              {PERIODOS[p]}
-            </Link>
-          ))}
-        </nav>
-      </header>
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pb-16 pt-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <p className="larga text-xs font-semibold tracking-[0.2em] text-apagado">Janeiro a dezembro</p>
+          <h1 className="text-[34px] font-extrabold leading-tight tracking-tight">Faturamento mensal</h1>
+        </div>
+        {anos.length > 0 && (
+          <nav aria-label="Ano" className="flex border border-forte">
+            {anos.map((a) => (
+              <Link
+                key={a}
+                href={`/financas?ano=${a}`}
+                aria-current={a === ano ? "page" : undefined}
+                className={`num flex min-h-11 min-w-[76px] items-center justify-center px-4 font-bold ${a === ano ? "bg-forte text-white" : "bg-white text-forte hover:bg-placa-2"}`}
+              >
+                {a}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </div>
 
-      {simulado && (
-        <p role="note" className="rounded-md border border-ambar/40 bg-ambar/10 px-4 py-2.5 text-[15px] text-ambar">
-          Dados de exemplo — ainda não são os números reais da loja.
-        </p>
-      )}
+      {simulado && <p className="-mt-4 text-sm text-apagado">Dados simulados para teste. Serão trocados pelos números reais do Gdoor.</p>}
 
       {vazio ? (
-        <p className="rounded-md border border-linha bg-placa px-5 py-12 text-center text-lg text-apagado">Nenhum lançamento neste período.</p>
+        <p className="border border-forte px-5 py-12 text-center text-lg">Nenhum faturamento lançado em {ano}.</p>
       ) : (
         <>
-          <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Numero rotulo="Faturamento" valor={reais(faturamento)} cor={COR_ENTRADA} delta={comparar ? variacao(faturamento, fatAnt) : null} comparar={comparar} />
-            <Numero rotulo="Despesas" valor={reais(despesas)} cor={COR_SAIDA} delta={comparar ? variacao(despesas, despAnt) : null} comparar={comparar} menorMelhor />
+          <section aria-label="Resumo do ano" className="grid grid-cols-1 border-l border-t border-forte sm:grid-cols-2 lg:grid-cols-4">
+            <Numero rotulo="Faturamento no ano" valor={reais(total)} nota={parcial >= 0 ? `Até ${NOMES[parcial].toLowerCase()} (mês em andamento)` : "12 meses fechados"} />
+            <Numero rotulo="Média por mês" valor={reais(media)} nota="Só meses fechados" />
+            <Numero rotulo="Melhor mês" valor={melhor ? reais(melhor.x) : "—"} nota={melhor ? `${NOMES[melhor.i]} de ${ano}` : "—"} />
             <Numero
-              rotulo={lucro >= 0 ? "Lucro" : "Prejuízo"}
-              valor={reais(Math.abs(lucro))}
-              destaque={lucro >= 0 ? "text-cacto" : "text-alerta"}
-              delta={comparar && lucroAnt > 0 ? variacao(lucro, lucroAnt) : null}
-              comparar={comparar}
+              rotulo="Comparado ao ano anterior"
+              valor={ant ? pct(totN, antN) : "—"}
+              nota={ant ? (parcial > 0 ? `Jan a ${CURTOS[parcial - 1].toLowerCase()} de ${ano} vs. ${ano - 1}` : `${ano} vs. ${ano - 1}`) : `Sem dados de ${ano - 1}`}
             />
-            <Numero rotulo="Margem de lucro" valor={pct(margem)} nota="do faturamento virou lucro" />
           </section>
 
-          <Cartao titulo="Faturamento e despesas por mês">
-            <GraficoMensal meses={meses} />
-          </Cartao>
+          <GraficoFaturamento meses={meses} ano={ano} inicial={selecionadoInicial} />
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Cartao titulo="Lucro por mês">
-              <GraficoResultado meses={meses} />
-            </Cartao>
-            <Cartao titulo="Despesas por categoria">
-              <BarrasCategoria itens={porCategoria(linhas, "saida", inicio, fim)} cor={COR_SAIDA} />
-            </Cartao>
-          </div>
-
-          <details className="group rounded-md border border-linha bg-placa">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-lg font-bold">
-              Mais detalhes
-              <span aria-hidden="true" className="text-apagado transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="flex flex-col gap-8 border-t border-linha p-5">
-              <div>
-                <h3 className="mb-4 font-bold">Faturamento por forma de pagamento</h3>
-                <BarrasCategoria itens={porCategoria(linhas, "entrada", inicio, fim)} cor={COR_ENTRADA} />
-              </div>
-              <div className="overflow-x-auto">
-                <h3 className="mb-3 font-bold">Mês a mês</h3>
-                <table className="w-full text-[15px] tabular-nums">
-                  <thead className="text-left text-apagado">
-                    <tr>
-                      <th className="py-2 pr-4 font-semibold">Mês</th>
-                      <th className="py-2 pr-4 text-right font-semibold">Faturamento</th>
-                      <th className="py-2 pr-4 text-right font-semibold">Despesas</th>
-                      <th className="py-2 pr-4 text-right font-semibold">Lucro</th>
-                      <th className="py-2 text-right font-semibold">Margem</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...meses].reverse().map((m) => (
-                      <tr key={m.mes} className="border-t border-linha">
-                        <td className="py-2 pr-4">
-                          {rotuloMes(m.mes, true)}
-                          {m.parcial && <span className="text-apagado"> (em andamento)</span>}
-                        </td>
-                        <td className="py-2 pr-4 text-right">{reais(m.entrada)}</td>
-                        <td className="py-2 pr-4 text-right">{reais(m.saida)}</td>
-                        <td className={`py-2 pr-4 text-right font-semibold ${m.entrada - m.saida < 0 ? "text-alerta" : ""}`}>{reais(m.entrada - m.saida)}</td>
-                        <td className="py-2 text-right">{m.entrada ? pct((m.entrada - m.saida) / m.entrada) : "—"}</td>
+          <section aria-label="Tabela mês a mês" className="flex flex-col gap-3">
+            <h2 className="text-xl font-extrabold">Mês a mês</h2>
+            <div className="overflow-x-auto border-t border-forte">
+              <table className="num w-full min-w-[520px] border-collapse text-base">
+                <thead>
+                  <tr className="larga text-left text-xs tracking-[0.14em] text-apagado">
+                    <th scope="col" className="border-b border-forte py-3 pr-3 font-semibold">Mês</th>
+                    <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Faturamento</th>
+                    <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Vs. mês anterior</th>
+                    <th scope="col" className="border-b border-forte py-3 pl-3 text-right font-semibold">Vs. ano anterior</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {meses.map((m, i) => {
+                    const anterior = i === 0 ? (ant ? ant[11] : 0) : v[i - 1];
+                    return (
+                      <tr key={m.nome} className={m.futuro ? "text-apagado" : ""}>
+                        <th scope="row" className="border-b border-linha py-2.5 pr-3 text-left font-semibold">
+                          {m.nome}
+                          {m.parcial && <span className="font-normal text-apagado"> (em andamento)</span>}
+                        </th>
+                        <td className="border-b border-linha p-2.5 text-right font-bold">{m.futuro ? "—" : reais(m.valor)}</td>
+                        <td className="border-b border-linha p-2.5 text-right">{m.futuro || m.parcial ? "—" : pct(m.valor, anterior)}</td>
+                        <td className="border-b border-linha py-2.5 pl-3 text-right">{m.futuro || m.parcial || !ant ? "—" : pct(m.valor, ant[i])}</td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </details>
+          </section>
         </>
-      )}
-
-      {podeEditar && (
-        <section className="flex flex-col gap-3">
-          <NovoLancamento hoje={hojeIso} />
-          <details className="group rounded-md border border-linha bg-placa">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-lg font-bold">
-              Últimos lançamentos
-              <span aria-hidden="true" className="text-apagado transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <ul className="border-t border-linha">
-              {(recentes ?? []).map((l) => (
-                <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-linha px-5 py-3 text-[15px] first:border-t-0">
-                  <span className="w-20 whitespace-nowrap text-apagado">{dataCurta(l.data)}</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {l.categoria}
-                    {l.descricao && <span className="text-apagado"> · {l.descricao}</span>}
-                  </span>
-                  <span className="font-semibold tabular-nums">
-                    {l.tipo === "entrada" ? "+" : "−"} {reaisCentavos(Number(l.valor))}
-                  </span>
-                  {l.origem === "manual" && (
-                    <form action={excluirLancamento}>
-                      <input type="hidden" name="id" value={l.id} />
-                      <button type="submit" className="text-sm font-semibold text-apagado hover:text-alerta">
-                        Excluir
-                      </button>
-                    </form>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </details>
-        </section>
       )}
     </div>
   );
 }
 
-function Cartao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+function Numero({ rotulo, valor, nota }: { rotulo: string; valor: string; nota: string }) {
   return (
-    <section className="rounded-md border border-linha bg-placa p-5 lg:p-6">
-      <h2 className="mb-5 text-lg font-bold">{titulo}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Numero({
-  rotulo,
-  valor,
-  cor,
-  destaque,
-  delta,
-  comparar,
-  menorMelhor,
-  nota,
-}: {
-  rotulo: string;
-  valor: string;
-  cor?: string;
-  destaque?: string;
-  delta?: number | null;
-  comparar?: string | null;
-  menorMelhor?: boolean;
-  nota?: string;
-}) {
-  const temDelta = delta != null && Number.isFinite(delta);
-  const bom = temDelta && (menorMelhor ? delta! <= 0 : delta! >= 0);
-  return (
-    <div className="rounded-md border border-linha bg-placa p-4 sm:p-5">
-      <p className="flex items-center gap-2 text-[15px] font-semibold text-apagado">
-        {cor && <span aria-hidden="true" className="h-3 w-3 rounded-[3px]" style={{ background: cor }} />}
-        {rotulo}
-      </p>
-      <p className={`mt-2 text-[22px] font-bold sm:text-[32px] leading-tight tabular-nums tracking-tight ${destaque ?? ""}`}>{valor}</p>
-      {temDelta && (
-        <p className="mt-1.5 text-[13px] text-apagado sm:text-sm">
-          <span className={`font-semibold ${bom ? "text-cacto" : "text-alerta"}`}>
-            {delta! >= 0 ? "▲" : "▼"} {pct(Math.abs(delta!))}
-          </span>{" "}
-          {comparar}
-        </p>
-      )}
-      {nota && <p className="mt-1.5 text-[13px] text-apagado sm:text-sm">{nota}</p>}
+    <div className="flex flex-col gap-1.5 border-b border-r border-forte p-5">
+      <span className="larga text-xs font-semibold tracking-[0.14em] text-apagado">{rotulo}</span>
+      <span className="num text-[32px] font-extrabold leading-tight">{valor}</span>
+      <span className="text-sm text-apagado">{nota}</span>
     </div>
   );
 }
