@@ -4,7 +4,7 @@
 
 :root{
   --creme:#FFEED9; --couro:#2A1601; --couro-2:#6B4A2E;
-  --amarelo:#FFB31E; --laranja:#FF6614; --areia:#EBC58F; --areia-clara:#F7DDBE; --claro-sobre-escuro:#F2D3AE;
+  --amarelo:#D9A03F; --laranja:#B8400A; --areia:#EBC58F; --areia-clara:#F7DDBE; --claro-sobre-escuro:#F2D3AE;
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -32,7 +32,7 @@ p{margin:0;text-wrap:pretty}
 .botao:hover{transform:translateY(-2px)}
 .botao svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .botao--escuro{background:var(--couro);color:var(--creme)}
-.botao--laranja{background:var(--laranja);color:var(--couro)}
+.botao--laranja{background:var(--laranja);color:var(--creme)}
 .botao--grande{min-height:60px;padding:0 28px;font-size:16px}
 .so-grande{display:none}
 
@@ -51,7 +51,7 @@ p{margin:0;text-wrap:pretty}
 .abertura__titulo{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:clamp(44px,13vw,92px)}
 .faixa{display:inline-block;padding:.08em .22em .02em}
 .faixa--amarela{background:var(--amarelo)}
-.faixa--laranja{background:var(--laranja)}
+.faixa--laranja{background:var(--laranja);color:var(--creme)}
 .abertura__sub{font-size:19px;max-width:30em}
 .abertura__acoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;margin-top:6px}
 .casas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
@@ -69,7 +69,7 @@ p{margin:0;text-wrap:pretty}
 .categoria:hover{transform:translateY(-3px)}
 .categoria .disp{font-size:44px}
 .categoria--amarela{background:var(--amarelo)}
-.categoria--laranja{background:var(--laranja)}
+.categoria--laranja{background:var(--laranja);color:var(--creme)}
 
 .produtos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 14px}
 .produto{display:flex;flex-direction:column;gap:4px}
@@ -111,7 +111,7 @@ p{margin:0;text-wrap:pretty}
 .rodape a{text-underline-offset:3px}
 
 /* botão fixo no celular */
-.flutuante{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;background:var(--laranja);color:var(--couro);font-stretch:125%;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:15px;text-decoration:none;box-shadow:0 8px 24px rgba(42,22,1,.25)}
+.flutuante{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;background:var(--laranja);color:var(--creme);font-stretch:125%;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:15px;text-decoration:none;box-shadow:0 8px 24px rgba(42,22,1,.25)}
 .flutuante svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* tablet */
