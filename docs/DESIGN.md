@@ -6,7 +6,7 @@ colors:
   primary: "#B8400A"
   on-primary: "#FFEED9"
   primary-hover: "#963307"
-  secondary: "#D9A03F"
+  secondary: "#FFB31E"
   on-secondary: "#2A1601"
   tertiary: "#EBC58F"
   on-tertiary: "#2A1601"
@@ -242,7 +242,7 @@ Delícias do Sertão é uma loja de produtos regionais do sertão do RN, com bal
 ## Colors
 
 - **Laranja (#B8400A) — primary:** ação principal ("Fazer pedido", "Ver os produtos") e segunda faixa de título. Texto sobre laranja é creme.
-- **Amarelo (#D9A03F) — secondary:** a cor-mãe da marca. Primeira faixa de título, blocos de categoria e seções inteiras.
+- **Amarelo (#FFB31E) — secondary:** a cor-mãe da marca. Primeira faixa de título, blocos de categoria e seções inteiras.
 - **Areia (#EBC58F) — tertiary:** terceira cor das fachadas.
 - **Creme (#FFEED9) — background:** fundo da página. Nunca branco puro.
 - **Couro (#2A1601) — on-surface / inverse-surface:** todo o texto, os contornos de 3px e as seções escuras (catálogo, rodapé). Nunca preto puro.

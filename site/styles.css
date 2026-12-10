@@ -4,7 +4,7 @@
 
 :root{
   --creme:#FFEED9; --couro:#2A1601; --couro-2:#6B4A2E;
-  --amarelo:#D9A03F; --laranja:#B8400A; --areia:#EBC58F; --areia-clara:#F7DDBE; --claro-sobre-escuro:#F2D3AE;
+  --amarelo:#FFB31E; --laranja:#B8400A; --areia:#EBC58F; --areia-clara:#F7DDBE; --claro-sobre-escuro:#F2D3AE;
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
