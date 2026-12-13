@@ -1,0 +1,53 @@
+---
+name: atualizar-faturamento-gdoor
+description: Atualiza o faturamento e as vendas do painel de gestão a partir de um backup novo do banco Gdoor (Firebird) da loja. Use quando o usuário trouxer um backup novo, disser "atualiza os dados", "carrega o faturamento", "subi um backup da loja" ou perguntar como atualizar o painel.
+---
+
+# Atualizar o faturamento a partir de um backup do Gdoor
+
+O painel (`/financas`) lê da tabela `public.lancamentos` no Supabase. Os dados vêm do banco Firebird do Gdoor, copiado da loja. A regra do faturamento bruto está no `CLAUDE.md`; não mude sem falar com o dono.
+
+## 1. Achar e extrair o backup
+
+- O backup costuma vir como `.rar` em `C:\Users\Pedro\Downloads` (ex.: `2026-10-27 RR.rar`). Pergunte qual é, se houver mais de um.
+- Extraia **numa pasta nova e vazia** e confira que veio o `DATAGES.FDB` (o banco principal, ~900 MB). Ex.: `7z x "<arquivo>.rar" -o"C:\Users\Pedro\firebird-loja\novo"`.
+- Pare o container antes de trocar o arquivo: `docker stop fb-loja`. Mova o `DATAGES.FDB` novo para `C:\Users\Pedro\firebird-loja\db\` (substitui o antigo).
+
+## 2. Subir o Firebird
+
+- O Docker Desktop precisa estar aberto (se `docker ps` falhar, peça para o usuário abrir ou inicie-o e espere).
+- `docker start fb-loja`. Se o container não existir, crie (pergunte antes):
+  `docker run -d --name fb-loja -p 3050:3050 -e FIREBIRD_ROOT_PASSWORD=masterkey -v "C:\Users\Pedro\firebird-loja\db:/var/lib/firebird/data" firebirdsql/firebird:5`
+- No Git Bash, use `export MSYS_NO_PATHCONV=1` antes de `docker exec`, senão o caminho `/opt/firebird/bin/isql` é estragado.
+
+## 3. Descobrir de onde recarregar
+
+- Pergunte ao usuário, ou rode no SQL Editor do Supabase: `select max(data) from public.lancamentos where categoria = 'Vendas (Gdoor)';`
+- Use o **primeiro dia do mês** dessa data como DATA_INICIAL (o último mês costuma estar incompleto e precisa ser refeito).
+- Confira no Firebird até onde vai o backup novo: `SELECT MAX(DATA_EMISSAO) FROM VENDAS;`
+
+## 4. Gerar e conferir a carga
+
+Da raiz do repositório:
+
+```bash
+bash scripts/gdoor/gerar-carga.sh AAAA-MM-01 > "<scratchpad>/carga.sql"
+```
+
+O script imprime no stderr quantos dias e o intervalo. Antes de carregar:
+- Some por mês (vendas e faturamento) e mostre ao usuário numa tabela.
+- Desconfie de mês com queda ou alta muito fora do padrão e de dia com valor zero: confira no Firebird antes.
+- **Não commite** o `carga.sql`.
+
+## 5. Carregar no Supabase
+
+- O SQL Editor fica em https://supabase.com/dashboard/project/yneblchzcfeaacftrihm/sql/new. O usuário precisa estar logado (não digite senha por ele).
+- Mostre o resumo e peça confirmação antes de rodar: a carga apaga e recarrega os dias a partir da DATA_INICIAL.
+- Cole o `carga.sql` e rode. O Supabase pede confirmação por ser uma consulta destrutiva.
+- A consulta do fim lista os meses carregados: compare com o resumo do passo 4.
+
+## 6. Conferir no painel
+
+- Abra https://gestao.deliciasdosertaorn.com.br/financas (o usuário precisa estar logado).
+- O topo deve dizer "Dados até <último dia do backup>". O último mês aparece como "incompleto" se o backup não chegou ao fim do mês.
+- Não precisa publicar código: o painel lê direto do banco.
