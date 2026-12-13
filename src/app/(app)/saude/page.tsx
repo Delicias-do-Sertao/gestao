@@ -1,0 +1,259 @@
+import type { Metadata } from "next";
+import { exigirFinancas } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { hojeNatal, reaisCentavos } from "@/lib/financas";
+import { dataBr, inteiro, porcento, reais } from "@/lib/formato";
+import { Cabecalho, Numero, Quadros } from "@/components/quadro";
+
+export const metadata: Metadata = { title: "Saúde dos dados" };
+
+type Alerta = {
+  codigo: string;
+  descricao: string;
+  grupo: string | null;
+  ativo: boolean;
+  qtd: number | null;
+  preco_custo: number | null;
+  preco_venda: number | null;
+  ultima_venda: string | null;
+  estoque_negativo: boolean;
+  sem_grupo: boolean;
+  sem_custo: boolean;
+  custo_acima_venda: boolean;
+};
+type Conta = { id: number; fornecedor: string | null; documento: string | null; emissao: string | null; vencimento: string | null; valor: number };
+
+const LIMITE = 30;
+
+function diasEntre(a: string, b: string): number {
+  return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+}
+const num = (n: number | null, casas = 0) => (n === null ? "—" : Number(n).toLocaleString("pt-BR", { maximumFractionDigits: casas }));
+
+export default async function SaudePage() {
+  await exigirFinancas();
+  const supabase = await createClient();
+  const hoje = hojeNatal();
+  const hojeIso = `${hoje.mes.slice(0, 8)}${String(hoje.dia).padStart(2, "0")}`;
+  const anoAtual = Number(hoje.mes.slice(0, 4));
+
+  const [{ data: carga }, { data: alertasRaw }, { data: contasRaw }, { data: produtosAno }] = await Promise.all([
+    supabase.from("gdoor_cargas").select("backup_ate, carregado_em, produtos_total, produtos_ativos, vendas_total, vendas_com_cliente").order("backup_ate", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("gdoor_cadastro_alertas").select("*").range(0, 9999),
+    supabase.from("gdoor_pagar_abertos").select("id, fornecedor, documento, emissao, vencimento, valor").order("vencimento").range(0, 9999),
+    supabase.from("gdoor_produtos_ano").select("ano, codigo, descricao, grupo, valor, custo, qtd, und").gte("ano", anoAtual - 1).range(0, 9999),
+  ]);
+
+  if (!carga) {
+    return (
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pb-16 pt-8">
+        <Cabecalho sobre="Governança" titulo="Saúde dos dados" />
+        <p className="border border-forte px-5 py-12 text-center text-lg">
+          Ainda não há carga do Gdoor. Rode a carga (veja o CLAUDE.md do projeto).
+        </p>
+      </div>
+    );
+  }
+
+  const alertas = (alertasRaw ?? []) as Alerta[];
+  const ativos = alertas.filter((a) => a.ativo);
+  const contas = ((contasRaw ?? []) as Conta[]).map((c) => ({ ...c, valor: Number(c.valor) }));
+  const backupAte = String(carga.backup_ate);
+  const atraso = diasEntre(backupAte, hojeIso);
+
+  const negativos = ativos.filter((a) => a.estoque_negativo).sort((a, b) => Number(a.qtd) - Number(b.qtd));
+  const semGrupo = ativos.filter((a) => a.sem_grupo).sort((a, b) => (b.ultima_venda ?? "").localeCompare(a.ultima_venda ?? ""));
+  const semCusto = ativos.filter((a) => a.sem_custo).sort((a, b) => (b.ultima_venda ?? "").localeCompare(a.ultima_venda ?? ""));
+  const custoAcima = ativos.filter((a) => a.custo_acima_venda);
+
+  // Vendidos abaixo do custo no ano mais recente com dados.
+  const anoVendas = Math.max(...(produtosAno ?? []).map((p) => p.ano), 0);
+  const abaixo = (produtosAno ?? [])
+    .filter((p) => p.ano === anoVendas && Number(p.custo) > Number(p.valor) && Number(p.valor) > 0)
+    .map((p) => ({ ...p, valor: Number(p.valor), custo: Number(p.custo), perda: Number(p.custo) - Number(p.valor) }))
+    .sort((a, b) => b.perda - a.perda);
+
+  const totalContas = contas.reduce((s, c) => s + c.valor, 0);
+  const ultimaConta = contas.map((c) => c.emissao ?? "").sort().at(-1) ?? null;
+  const porFornecedor = [...contas.reduce((m, c) => m.set(c.fornecedor ?? "Sem fornecedor", (m.get(c.fornecedor ?? "Sem fornecedor") ?? 0) + c.valor), new Map<string, number>())]
+    .sort((a, b) => b[1] - a[1]);
+
+  const semCliente = carga.vendas_total - carga.vendas_com_cliente;
+
+  return (
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pb-16 pt-8">
+      <Cabecalho sobre="Governança" titulo="Saúde dos dados" />
+      <p className="-mt-4 text-sm text-apagado">
+        O que precisa de arrumação no Gdoor para os números do painel ficarem confiáveis. Cadastro como estava no backup de {dataBr(backupAte)}; contam só os
+        produtos ativos ({inteiro(carga.produtos_ativos)} de {inteiro(carga.produtos_total)}).
+      </p>
+
+      <Quadros rotulo="Resumo da saúde dos dados">
+        <Numero
+          rotulo="Dados até"
+          valor={dataBr(backupAte)}
+          nota={atraso > 7 ? `${inteiro(atraso)} dias sem atualizar` : "Atualizado"}
+          cor={atraso > 31 ? "text-alerta" : ""}
+        />
+        <Numero rotulo="Estoque negativo" valor={`${inteiro(negativos.length)} produtos`} nota="Vendeu mais do que deu entrada" cor={negativos.length ? "text-alerta" : ""} />
+        <Numero rotulo="Sem grupo" valor={`${inteiro(semGrupo.length)} produtos`} nota="Ficam fora da análise por grupo" cor={semGrupo.length ? "text-alerta" : ""} />
+        <Numero rotulo="Contas a pagar" valor={reais(totalContas)} nota={`${inteiro(contas.length)} contas lançadas e nunca baixadas`} cor={contas.length ? "text-alerta" : ""} />
+      </Quadros>
+
+      <ol className="flex flex-col gap-10">
+        <Item
+          n={1}
+          titulo={atraso > 7 ? "Atualizar o backup" : "Backup em dia"}
+          resumo={
+            atraso > 7
+              ? `O painel mostra vendas só até ${dataBr(backupAte)}, há ${inteiro(atraso)} dias. Traga um backup novo do Gdoor e rode a carga (passo a passo no CLAUDE.md).`
+              : `As vendas vão até ${dataBr(backupAte)}.`
+          }
+        />
+
+        <Item
+          n={2}
+          titulo="Estoque negativo"
+          resumo={`${inteiro(negativos.length)} produtos ativos estão com estoque abaixo de zero. Isso acontece quando a mercadoria chega sem nota de entrada lançada no Gdoor. Enquanto for assim, o estoque e o valor parado em estoque não valem.`}
+        >
+          <Tabela
+            cabecalho={["Produto", "Grupo", "Estoque", "Última venda"]}
+            linhas={negativos.map((a) => [a.descricao, a.grupo ?? "—", num(a.qtd, 3), a.ultima_venda ? dataBr(a.ultima_venda) : "—"])}
+            direita={[2, 3]}
+          />
+        </Item>
+
+        <Item
+          n={3}
+          titulo="Produtos sem grupo"
+          resumo={`${inteiro(semGrupo.length)} produtos ativos não têm grupo. Nas vendas, eles aparecem como "Sem grupo" e escondem o peso real de cada categoria. Primeiro os vendidos mais recentemente.`}
+        >
+          <Tabela
+            cabecalho={["Produto", "Código", "Última venda"]}
+            linhas={semGrupo.map((a) => [a.descricao, a.codigo, a.ultima_venda ? dataBr(a.ultima_venda) : "—"])}
+            direita={[2]}
+          />
+        </Item>
+
+        <Item
+          n={4}
+          titulo={`Vendidos abaixo do custo em ${anoVendas}`}
+          resumo={
+            abaixo.length
+              ? `${abaixo.length} produtos saíram por menos do que o custo cadastrado, ${reais(abaixo.reduce((s, p) => s + p.perda, 0))} no total. Ou o preço está errado, ou o custo está.`
+              : "Nenhum produto foi vendido abaixo do custo cadastrado."
+          }
+        >
+          {abaixo.length > 0 && (
+            <Tabela
+              cabecalho={["Produto", "Vendido", "Custo", "Diferença"]}
+              linhas={abaixo.map((p) => [p.descricao, reais(p.valor), reais(p.custo), "−" + reaisCentavos(p.perda)])}
+              direita={[1, 2, 3]}
+            />
+          )}
+        </Item>
+
+        <Item
+          n={5}
+          titulo="Custo maior que o preço de venda, ou sem custo"
+          resumo={`No cadastro, ${inteiro(custoAcima.length)} produtos ativos têm custo maior que o preço de venda e ${inteiro(semCusto.length)} não têm custo. Sem custo certo, a margem estimada da página Produtos fica incompleta.`}
+        >
+          <Tabela
+            cabecalho={["Produto", "Problema", "Custo", "Preço de venda"]}
+            linhas={[...custoAcima, ...semCusto].map((a) => [
+              a.descricao,
+              a.custo_acima_venda ? "Custo acima da venda" : "Sem custo",
+              a.preco_custo ? reaisCentavos(Number(a.preco_custo)) : "—",
+              a.preco_venda ? reaisCentavos(Number(a.preco_venda)) : "—",
+            ])}
+            direita={[2, 3]}
+          />
+        </Item>
+
+        <Item
+          n={6}
+          titulo="Contas a pagar abandonadas"
+          resumo={
+            contas.length
+              ? `${inteiro(contas.length)} contas (${reais(totalContas)}) foram lançadas no Gdoor e nunca baixadas. A última é de ${ultimaConta ? dataBr(ultimaConta) : "—"}: o contas a pagar parece ter parado de ser usado. Ou volta a usar e dá baixa no que já foi pago, ou as despesas entram por outro caminho no painel.`
+              : "Nenhuma conta a pagar em aberto."
+          }
+        >
+          {contas.length > 0 && (
+            <Tabela
+              cabecalho={["Fornecedor", "Em aberto", "% do total"]}
+              linhas={porFornecedor.map(([f, v]) => [f, reais(v), porcento(v, totalContas)])}
+              direita={[1, 2]}
+            />
+          )}
+        </Item>
+
+        <Item
+          n={7}
+          titulo="Vendas sem cliente"
+          resumo={`${porcento(semCliente, carga.vendas_total, 0)} das vendas (${inteiro(semCliente)} de ${inteiro(carga.vendas_total)}) saem como consumidor não identificado. Sem cliente na venda não dá para saber quem volta, quem sumiu nem fazer fidelidade. Vale pedir o CPF ou telefone pelo menos nas vendas por WhatsApp e entrega.`}
+        />
+
+        <Item
+          n={8}
+          titulo="Forma de pagamento não registrada"
+          resumo="No backup, nenhuma venda tem a forma de pagamento gravada (dinheiro, Pix, cartão) e o caixa do Gdoor está vazio. Sem isso não dá para conferir o caixa nem calcular a taxa das maquininhas."
+        />
+      </ol>
+    </div>
+  );
+}
+
+function Item({ n, titulo, resumo, children }: { n: number; titulo: string; resumo: string; children?: React.ReactNode }) {
+  return (
+    <li className="flex flex-col gap-3 border-t border-forte pt-5">
+      <h2 className="text-xl font-extrabold">
+        <span className="num mr-2 text-apagado">{n}.</span>
+        {titulo}
+      </h2>
+      <p className="max-w-[78ch] text-base">{resumo}</p>
+      {children}
+    </li>
+  );
+}
+
+/** Tabela com as primeiras linhas e o resto num "ver todos". */
+function Tabela({ cabecalho, linhas, direita = [] }: { cabecalho: string[]; linhas: string[][]; direita?: number[] }) {
+  if (!linhas.length) return null;
+  const corpo = (ls: string[][]) =>
+    ls.map((l, i) => (
+      <tr key={i}>
+        {l.map((c, j) =>
+          j === 0 ? (
+            <th key={j} scope="row" className="border-b border-linha py-2 pr-3 text-left font-semibold">{c}</th>
+          ) : (
+            <td key={j} className={`border-b border-linha p-2 ${direita.includes(j) ? "text-right" : ""}`}>{c}</td>
+          ),
+        )}
+      </tr>
+    ));
+  const tabela = (ls: string[][]) => (
+    <div className="overflow-x-auto border-t border-forte">
+      <table className="num w-full min-w-[600px] border-collapse text-[15px]">
+        <thead>
+          <tr className="larga text-left text-xs tracking-[0.14em] text-apagado">
+            {cabecalho.map((c, j) => (
+              <th key={c} scope="col" className={`border-b border-forte p-2 font-semibold first:pl-0 ${direita.includes(j) ? "text-right" : ""}`}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{corpo(ls)}</tbody>
+      </table>
+    </div>
+  );
+  if (linhas.length <= LIMITE) return tabela(linhas);
+  return (
+    <details className="group">
+      <summary className="mb-3 inline-flex min-h-11 cursor-pointer items-center border border-forte px-4 font-semibold hover:bg-placa-2">
+        <span className="group-open:hidden">Ver a lista ({inteiro(linhas.length)})</span>
+        <span className="hidden group-open:inline">Esconder a lista</span>
+      </summary>
+      {tabela(linhas)}
+    </details>
+  );
+}

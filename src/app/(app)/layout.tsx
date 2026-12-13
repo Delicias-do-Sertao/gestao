@@ -3,6 +3,7 @@ import { exigirSessao } from "@/lib/auth";
 import { Marca } from "@/components/marca";
 import { sair } from "@/app/login/actions";
 import { TrocarSenha } from "./conta/form";
+import { Navegacao } from "@/components/navegacao";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const sessao = await exigirSessao();
@@ -32,7 +33,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     );
   }
 
-  // O sistema é só o dashboard de faturamento.
+  // Páginas de finanças (faturamento, dias e horários, produtos, saúde dos dados) e a conta.
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-forte">
@@ -40,6 +41,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" aria-label="Início">
             <Marca compacta />
           </Link>
+          {sessao.financas !== "nenhum" && <Navegacao />}
           <div className="flex items-center gap-5">
             <Link href="/conta" className="py-2 text-[15px] font-semibold text-apagado underline-offset-4 hover:text-texto hover:underline">
               Trocar senha

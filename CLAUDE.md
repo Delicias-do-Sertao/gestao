@@ -2,12 +2,12 @@
 
 # Gestão Delícias do Sertão
 
-Painel interno em https://gestao.deliciasdosertaorn.com.br: só o dashboard de faturamento (`/financas`) e a troca de senha (`/conta`). Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
+Painel interno em https://gestao.deliciasdosertaorn.com.br: faturamento mensal (`/financas`), dias e horários (`/horarios`), produtos com curva ABC e margem estimada (`/produtos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
 
 ## Stack e deploy
 
 - Next.js 16 (App Router, `src/proxy.ts`), React 19, Tailwind v4 (cores em `src/app/globals.css`).
-- Supabase (projeto `yneblchzcfeaacftrihm`). Migrations em `supabase/migrations/0001`–`0004`, rodadas à mão no SQL Editor.
+- Supabase (projeto `yneblchzcfeaacftrihm`). Migrations em `supabase/migrations/0001`–`0005`, rodadas à mão no SQL Editor.
 - Vercel, projeto `delicias-gestao`. **Não é ligado ao Git**: push no GitHub não publica. Para publicar: `npx vercel deploy --prod` (pede `npx vercel login` uma vez).
 - Antes de publicar: `npm run build`. Os erros de `PageProps`/`LayoutProps` no `tsc` puro são tipos gerados pelo Next e somem no build.
 
@@ -16,6 +16,13 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: só o dashboard de f
 - Tabela `public.lancamentos`: uma linha por lançamento (`tipo` entrada/saída, `data`, `valor`, `categoria`, `origem` manual/importado/simulado, `vendas` = quantidade de vendas).
 - View `public.lancamentos_mensal`: soma por mês e categoria; é o que o dashboard lê. RLS por `nivel_financas` do usuário.
 - **Hoje só há entradas reais do Gdoor**: uma linha por dia com venda, `categoria = 'Vendas (Gdoor)'`, `origem = 'importado'`, de 05/02/2025 a 26/10/2026 (backup da loja de 27/10/2026). Não há despesas: os dados simulados (`seed_financas_simulado.sql`) foram apagados.
+- Tabelas de detalhe do Gdoor (migration 0005, só leitura para quem tem Finanças; recarregadas inteiras a cada carga):
+  - `gdoor_horario`: vendas por ano × dia da semana (0 = domingo) × hora, com `dias` = dias daquele dia da semana com venda (para médias).
+  - `gdoor_produtos_ano`: valor, quantidade, cupons e `custo` (custo cadastrado × quantidade, **estimativa**) por produto e ano.
+  - `gdoor_cadastro_alertas`: produtos com estoque negativo, sem grupo, sem custo ou custo acima da venda.
+  - `gdoor_pagar_abertos`: contas a pagar lançadas e nunca baixadas.
+  - `gdoor_cargas`: data final do backup e contagens gerais.
+- Não há forma de pagamento nas vendas (`ESPECIE_PAG` vazio) e quase nenhuma venda tem cliente identificado: por isso não há telas disso (a Saúde dos dados aponta os dois).
 - O dashboard marca como **incompleto** o primeiro mês (se não começa no dia 1) e o último (se o dado para antes do fim do mês). Meses incompletos ficam fora das médias e comparações.
 - Notas, ações e KPIs vêm do `seed.sql` com a memória do diagnóstico de 07/12/2026 (fora do repositório). Os números ali são estimativas não confirmadas.
 
@@ -32,9 +39,9 @@ Passo a passo completo na skill `atualizar-faturamento-gdoor` (`.claude/skills/`
 1. Na loja, faça o backup do Gdoor (`DATAGES.FDB`; vem num `.rar`).
 2. Extraia em `C:\Users\Pedro\firebird-loja\db\`, substituindo o `DATAGES.FDB` antigo.
 3. Abra o Docker Desktop e suba o Firebird: `docker start fb-loja` (Firebird 5, porta 3050, SYSDBA/masterkey; o container lê essa pasta).
-4. Gere a carga, refazendo a partir do mês do último dado já carregado:
+4. Gere a carga, refazendo o faturamento a partir do mês do último dado já carregado (as tabelas de detalhe vêm inteiras):
    `bash scripts/gdoor/gerar-carga.sh 2026-10-01 > carga.sql`
-5. Cole `carga.sql` no SQL Editor do Supabase e rode. A consulta do fim mostra vendas e faturamento por mês para conferir.
-6. Abra `/financas` e confira. Não precisa publicar nada: o painel lê direto do banco.
+5. Cole `carga.sql` no SQL Editor do Supabase e rode (~500 KB). A consulta do fim mostra quantas linhas cada tabela recebeu.
+6. Abra `/financas`, `/horarios`, `/produtos` e `/saude` e confira. Não precisa publicar nada: o painel lê direto do banco.
 
 Não commite os `carga.sql` gerados (são dados do caixa da loja).

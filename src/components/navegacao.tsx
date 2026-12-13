@@ -1,0 +1,35 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const LINKS = [
+  { href: "/financas", rotulo: "Faturamento" },
+  { href: "/horarios", rotulo: "Dias e horários" },
+  { href: "/produtos", rotulo: "Produtos" },
+  { href: "/saude", rotulo: "Saúde dos dados" },
+];
+
+export function Navegacao() {
+  const atual = usePathname();
+  return (
+    <nav aria-label="Páginas" className="order-last -mx-5 w-[calc(100%+2.5rem)] overflow-x-auto px-5 md:order-none md:mx-0 md:w-auto md:px-0">
+      <ul className="flex gap-1">
+        {LINKS.map((l) => {
+          const ativo = atual === l.href || atual.startsWith(l.href + "/");
+          return (
+            <li key={l.href}>
+              <Link
+                href={l.href}
+                aria-current={ativo ? "page" : undefined}
+                className={`flex min-h-11 items-center whitespace-nowrap px-3 text-[15px] font-semibold ${ativo ? "bg-forte text-white" : "text-forte hover:bg-placa-2"}`}
+              >
+                {l.rotulo}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { exigirFinancas } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { hojeNatal, reaisCentavos } from "@/lib/financas";
-import { Truncado } from "@/components/truncado";
+import { Numero } from "@/components/quadro";
 import { GraficoFaturamento, type MesFat } from "./grafico";
 
 export const metadata: Metadata = { title: "Faturamento mensal" };
@@ -234,14 +234,3 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
   );
 }
 
-function Numero({ rotulo, valor, nota, cor = "" }: { rotulo: string; valor: string; nota: string; cor?: string }) {
-  return (
-    // Posições fixas em todos os quadros: título e valor no topo, descrição colada embaixo.
-    // Cada linha tem altura própria e, se o texto não couber, corta com "…" e mostra tooltip.
-    <div className="flex min-h-[132px] min-w-0 flex-col border-b border-r border-forte p-5">
-      <Truncado texto={rotulo} className="larga text-xs font-semibold leading-4 tracking-[0.14em] text-apagado" />
-      <Truncado texto={valor} fora="mt-2" className={`num text-[28px] font-extrabold leading-9 ${cor}`} />
-      <Truncado texto={nota} fora="mt-auto pt-3" className="text-sm leading-5 text-apagado" />
-    </div>
-  );
-}

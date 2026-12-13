@@ -5,7 +5,7 @@ description: Atualiza o faturamento e as vendas do painel de gestão a partir de
 
 # Atualizar o faturamento a partir de um backup do Gdoor
 
-O painel (`/financas`) lê da tabela `public.lancamentos` no Supabase. Os dados vêm do banco Firebird do Gdoor, copiado da loja. A regra do faturamento bruto está no `CLAUDE.md`; não mude sem falar com o dono.
+O painel lê do Supabase: `/financas` da tabela `public.lancamentos`; `/horarios`, `/produtos` e `/saude` das tabelas `gdoor_*` (migration 0005), que a mesma carga recarrega inteiras. Os dados vêm do banco Firebird do Gdoor, copiado da loja. A regra do faturamento bruto está no `CLAUDE.md`; não mude sem falar com o dono.
 
 ## 1. Achar e extrair o backup
 
@@ -34,7 +34,7 @@ Da raiz do repositório:
 bash scripts/gdoor/gerar-carga.sh AAAA-MM-01 > "<scratchpad>/carga.sql"
 ```
 
-O script imprime no stderr quantos dias e o intervalo. Antes de carregar:
+O script imprime no stderr quantos dias e o intervalo, e quantas linhas de horário, produtos, alertas e contas a pagar. Se aparecer "Malformed string", o texto não está sendo lido como WIN1252: confira a função `fb` do script. Antes de carregar:
 - Some por mês (vendas e faturamento) e mostre ao usuário numa tabela.
 - Desconfie de mês com queda ou alta muito fora do padrão e de dia com valor zero: confira no Firebird antes.
 - **Não commite** o `carga.sql`.
@@ -44,10 +44,11 @@ O script imprime no stderr quantos dias e o intervalo. Antes de carregar:
 - O SQL Editor fica em https://supabase.com/dashboard/project/yneblchzcfeaacftrihm/sql/new. O usuário precisa estar logado (não digite senha por ele).
 - Mostre o resumo e peça confirmação antes de rodar: a carga apaga e recarrega os dias a partir da DATA_INICIAL.
 - Cole o `carga.sql` e rode. O Supabase pede confirmação por ser uma consulta destrutiva.
-- A consulta do fim lista os meses carregados: compare com o resumo do passo 4.
+- A consulta do fim lista quantas linhas cada tabela recebeu: compare com o stderr do passo 4.
+- O arquivo passa de 500 KB. Colar no editor pela ferramenta de JavaScript é inviável: sirva o arquivo num servidor local (ex.: `node` com CORS em `127.0.0.1`), busque com `fetch` de dentro da página do SQL Editor e jogue no editor com `monaco.editor.getModels()[0].setValue(sql)`.
 
 ## 6. Conferir no painel
 
-- Abra https://gestao.deliciasdosertaorn.com.br/financas (o usuário precisa estar logado).
+- Abra https://gestao.deliciasdosertaorn.com.br/financas (o usuário precisa estar logado), e depois `/horarios`, `/produtos` e `/saude`.
 - O topo deve dizer "Dados até <último dia do backup>". O último mês aparece como "incompleto" se o backup não chegou ao fim do mês.
 - Não precisa publicar código: o painel lê direto do banco.
