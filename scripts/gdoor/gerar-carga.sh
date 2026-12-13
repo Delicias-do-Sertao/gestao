@@ -48,10 +48,15 @@ inserir() {
 # Regra do faturamento bruto (não mude sem conferir com o dono):
 #   VENDAS de saída (SAIDA='X'), NFC-e (MODELO 65) + pré-venda (PV),
 #   finalizadas (PROCESSADA=1), não canceladas e não denegadas.
+#   A pré-venda que foi convertida em NFC-e (ligação na tabela PREVENDA_VENDA:
+#   ID_PREVENDA -> ID_VENDA) fica de fora: a NFC-e já conta essa venda. Sem isso,
+#   toda venda passada no caixa a partir de uma pré-venda entrava em dobro.
+#   Pré-venda sem NFC-e (concluída sem nota) conta uma vez.
 #   Ficam de fora as NF-e 55 "Operação também registrada em NFC-e" (duplicariam),
 #   notas de entrada e devoluções. Nos itens, contam só os não cancelados:
 #   a soma de ITEVENDAS.VALOR_TOTAL bate com VENDAS.VALOR_TOT_NOTA.
-VALIDA="V.SAIDA = 'X' AND V.MODELO IN ('65', 'PV') AND COALESCE(V.CANCELADA, 0) = 0 AND COALESCE(V.DENEGADA, 0) = 0 AND V.PROCESSADA = 1"
+VIROU_NFCE="EXISTS (SELECT 1 FROM PREVENDA_VENDA PVV JOIN VENDAS NF ON NF.ID = PVV.ID_VENDA WHERE PVV.ID_PREVENDA = V.ID AND NF.SAIDA = 'X' AND NF.PROCESSADA = 1 AND COALESCE(NF.CANCELADA, 0) = 0 AND COALESCE(NF.DENEGADA, 0) = 0)"
+VALIDA="V.SAIDA = 'X' AND V.MODELO IN ('65', 'PV') AND COALESCE(V.CANCELADA, 0) = 0 AND COALESCE(V.DENEGADA, 0) = 0 AND V.PROCESSADA = 1 AND NOT (V.MODELO = 'PV' AND $VIROU_NFCE)"
 GRUPO="NULLIF(TRIM(TRAILING ':' FROM TRIM(G.DESCRICAO)), '')"
 
 # 1. Faturamento por dia (a partir de INICIO).

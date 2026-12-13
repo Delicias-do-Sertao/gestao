@@ -30,7 +30,7 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: faturamento mensal (
 
 ### Faturamento bruto (regra combinada com o dono)
 
-Na tabela `VENDAS` do Gdoor: `SAIDA = 'X'`, `MODELO IN ('65', 'PV')` (NFC-e + pré-venda), `PROCESSADA = 1`, não cancelada e não denegada, somando `VALOR_TOT_NOTA` por `DATA_EMISSAO`. Ficam de fora as NF-e 55 "Operação também registrada em NFC-e" (duplicariam a NFC-e), notas de entrada e devoluções. Ticket médio = faturamento ÷ vendas.
+Na tabela `VENDAS` do Gdoor: `SAIDA = 'X'`, `MODELO IN ('65', 'PV')` (NFC-e + pré-venda), `PROCESSADA = 1`, não cancelada e não denegada, somando `VALOR_TOT_NOTA` por `DATA_EMISSAO`. **A pré-venda que virou NFC-e fica de fora** (ligação em `PREVENDA_VENDA`: `ID_PREVENDA` → `ID_VENDA`), senão a mesma venda conta duas vezes; pré-venda concluída sem nota conta uma vez. Ficam de fora as NF-e 55 "Operação também registrada em NFC-e" (duplicariam a NFC-e), notas de entrada e devoluções. Ticket médio = faturamento ÷ vendas.
 
 ## Atualizar os dados (backup novo da loja)
 
