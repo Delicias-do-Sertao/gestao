@@ -68,10 +68,16 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
   const totalVendas = qtd.reduce((s, x) => s + x, 0);
   const media = fechados.length ? fechados.reduce((s, o) => s + o.x, 0) / fechados.length : 0;
   const melhor = fechados.length ? fechados.reduce((a, b) => (b.x > a.x ? b : a)) : null;
-  // Compara os mesmos meses fechados dos dois anos.
+  // Compara só os meses fechados que têm faturamento nos dois anos.
   const n = parcial >= 0 ? parcial : ultimoComDado + 1;
-  const totN = v.slice(0, n).reduce((s, x) => s + x, 0);
-  const antN = ant ? ant.slice(0, n).reduce((s, x) => s + x, 0) : 0;
+  const comuns = ant ? Array.from({ length: n }, (_, i) => i).filter((i) => v[i] > 0 && ant[i] > 0) : [];
+  const totN = comuns.reduce((s, i) => s + v[i], 0);
+  const antN = comuns.reduce((s, i) => s + (ant ? ant[i] : 0), 0);
+  const notaComparacao = !comuns.length
+    ? `Sem dados de ${ano - 1}`
+    : comuns.length === 12
+      ? `${ano} vs. ${ano - 1}`
+      : `${CURTOS[comuns[0]]} a ${CURTOS[comuns[comuns.length - 1]].toLowerCase()} de ${ano} vs. ${ano - 1}`;
 
   const meses: MesFat[] = v.map((x, i) => ({
     nome: NOMES[i],
@@ -132,8 +138,8 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
             <Numero rotulo="Melhor mês" valor={melhor ? reais(melhor.x) : "—"} nota={melhor ? `${NOMES[melhor.i]} de ${ano}` : "—"} />
             <Numero
               rotulo="Comparado ao ano anterior"
-              valor={ant ? pct(totN, antN) : "—"}
-              nota={ant ? (parcial > 0 ? `Jan a ${CURTOS[parcial - 1].toLowerCase()} de ${ano} vs. ${ano - 1}` : `${ano} vs. ${ano - 1}`) : `Sem dados de ${ano - 1}`}
+              valor={comuns.length ? pct(totN, antN) : "—"}
+              nota={notaComparacao}
             />
           </section>
 
