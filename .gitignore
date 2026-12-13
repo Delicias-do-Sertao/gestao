@@ -44,3 +44,5 @@ next-env.d.ts
 # cargas geradas do Gdoor (dados do caixa)
 carga*.sql
 supabase/dados_gdoor*.sql
+supabase/seed.sql
+seed.sql

@@ -31,7 +31,7 @@ As regras valem **no banco** (Row Level Security), não só na tela. O especiali
 
 ```
 supabase/migrations/0001_init.sql   esquema, funções de permissão e RLS
-supabase/seed.sql                   memória inicial (diagnóstico de 07/12/2026), ações e KPIs
+(fora do git) seed.sql             memória inicial da empresa: fica só no computador do dono
 src/lib/ai/                         prompts, ferramentas e laço do agente (AI SDK + AI Gateway)
 src/lib/auth.ts                     sessão, papel e acesso por área
 src/app/(app)/                      telas internas
@@ -53,7 +53,7 @@ Leva cerca de 1 hora. Siga na ordem.
 ### 2. Banco e autenticação (Supabase)
 1. Em supabase.com, crie a organização e um projeto. Região: **South America (São Paulo)**. Guarde a senha do banco.
 2. **SQL Editor** → cole e rode `supabase/migrations/0001_init.sql`.
-3. **SQL Editor** → cole e rode `supabase/seed.sql`. Ele carrega a memória inicial e não duplica se rodar de novo.
+3. **SQL Editor** → cole e rode o `seed.sql` da memória inicial (não fica no repositório, que é público: peça ao dono). Não duplica se rodar de novo.
 4. **Authentication → Sign In / Providers → Email:** deixe o e-mail ativo e **desligue "Allow new users to sign up"**. Assim só o administrador cria contas.
 5. **Authentication → Users → Add user → Create new user:** seu e-mail e uma senha forte, com **Auto Confirm User** marcado. Esse primeiro usuário vira administrador.
 6. **Project Settings → API Keys:** copie a URL do projeto, a chave pública (publishable/anon) e a chave secreta (secret/service_role).

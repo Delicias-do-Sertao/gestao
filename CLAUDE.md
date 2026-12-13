@@ -17,7 +17,9 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: só o dashboard de f
 - View `public.lancamentos_mensal`: soma por mês e categoria; é o que o dashboard lê. RLS por `nivel_financas` do usuário.
 - **Hoje só há entradas reais do Gdoor**: uma linha por dia com venda, `categoria = 'Vendas (Gdoor)'`, `origem = 'importado'`, de 05/02/2025 a 26/10/2026 (backup da loja de 27/10/2026). Não há despesas: os dados simulados (`seed_financas_simulado.sql`) foram apagados.
 - O dashboard marca como **incompleto** o primeiro mês (se não começa no dia 1) e o último (se o dado para antes do fim do mês). Meses incompletos ficam fora das médias e comparações.
-- Notas, ações e KPIs (`supabase/seed.sql`) são a memória do diagnóstico de 07/12/2026. Os números ali são estimativas não confirmadas.
+- Notas, ações e KPIs vêm do `seed.sql` com a memória do diagnóstico de 07/12/2026 (fora do repositório). Os números ali são estimativas não confirmadas.
+
+
 
 ### Faturamento bruto (regra combinada com o dono)
 
