@@ -40,11 +40,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" aria-label="Início">
             <Marca compacta />
           </Link>
-          <form action={sair}>
-            <button type="submit" className="cursor-pointer py-2 text-[15px] font-semibold underline-offset-4 hover:underline">
-              Sair
-            </button>
-          </form>
+          <div className="flex items-center gap-5">
+            <Link href="/conta" className="py-2 text-[15px] font-semibold text-apagado underline-offset-4 hover:text-texto hover:underline">
+              Trocar senha
+            </Link>
+            <form action={sair}>
+              <button type="submit" className="cursor-pointer py-2 text-[15px] font-semibold underline-offset-4 hover:underline">
+                Sair
+              </button>
+            </form>
+          </div>
         </div>
       </header>
       <main className="flex-1">{children}</main>

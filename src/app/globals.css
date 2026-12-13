@@ -14,6 +14,8 @@
   --color-terra: #111111;
   --color-cacto: #111111;
   --color-alerta: #b3261e;
+  /* Só para variações: alta em verde, queda em vermelho (sempre com o sinal junto). */
+  --color-alta: #1a7f37;
   --color-ambar: #595959;
 
   --font-sans: var(--font-corpo), system-ui, sans-serif;

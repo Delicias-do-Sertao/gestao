@@ -18,7 +18,19 @@ function escala(max: number) {
 
 const rotuloEixo = (n: number) => (n === 0 ? "0" : n >= 1000 ? `${(n / 1000).toLocaleString("pt-BR")} mil` : String(n));
 
-export function GraficoFaturamento({ meses, ano, inicial }: { meses: MesFat[]; ano: number; inicial: number }) {
+export function GraficoFaturamento({
+  meses,
+  ano,
+  inicial,
+  rotuloParcial = "em andamento",
+  temParcial = true,
+}: {
+  meses: MesFat[];
+  ano: number;
+  inicial: number;
+  rotuloParcial?: string;
+  temParcial?: boolean;
+}) {
   const [sel, setSel] = useState(inicial);
   const { teto, marcas } = escala(Math.max(...meses.map((m) => m.valor), 1));
   const atual = meses[sel];
@@ -30,23 +42,26 @@ export function GraficoFaturamento({ meses, ano, inicial }: { meses: MesFat[]; a
         <p className="num" aria-live="polite">
           <span className="text-apagado">
             {atual.nome} de {ano}
-            {atual.parcial ? " (em andamento)" : ""}:
+            {atual.parcial ? ` (${rotuloParcial})` : ""}:
           </span>{" "}
           <strong className="text-xl">{atual.futuro ? "—" : reais(atual.valor)}</strong>
           {!atual.futuro && atual.vendas > 0 && <span className="text-apagado"> · {atual.vendas.toLocaleString("pt-BR")} vendas</span>}
         </p>
       </div>
 
-      <div className="relative h-[320px] pl-14">
+      <div className="relative h-[240px] pl-11 sm:h-[320px] sm:pl-14">
         {marcas.map((m) => (
           <div key={m}>
-            <div className="absolute left-14 right-0 border-t" style={{ bottom: `${(m / teto) * 100}%`, borderColor: m === 0 ? "#111111" : "#e5e5e5" }} />
-            <span className="num absolute left-0 w-12 translate-y-1/2 text-right text-[13px] text-apagado" style={{ bottom: `${(m / teto) * 100}%` }}>
+            <div className="absolute left-11 right-0 border-t sm:left-14" style={{ bottom: `${(m / teto) * 100}%`, borderColor: m === 0 ? "#111111" : "#e5e5e5" }} />
+            <span
+              className="num absolute left-0 w-9 translate-y-1/2 text-right text-[11px] text-apagado sm:w-12 sm:text-[13px]"
+              style={{ bottom: `${(m / teto) * 100}%` }}
+            >
               {rotuloEixo(m)}
             </span>
           </div>
         ))}
-        <div className="absolute inset-y-0 left-14 right-0 grid grid-cols-12 items-end gap-1.5">
+        <div className="absolute inset-y-0 left-11 right-0 grid grid-cols-12 items-end gap-0.5 sm:left-14 sm:gap-1.5">
           {meses.map((m, i) => {
             const ativo = i === sel;
             return (
@@ -56,7 +71,7 @@ export function GraficoFaturamento({ meses, ano, inicial }: { meses: MesFat[]; a
                 onClick={() => setSel(i)}
                 onMouseEnter={() => setSel(i)}
                 onFocus={() => setSel(i)}
-                aria-label={`${m.nome}: ${m.futuro ? "sem dados" : reais(m.valor)}${m.parcial ? ", mês em andamento" : ""}`}
+                aria-label={`${m.nome}: ${m.futuro ? "sem dados" : reais(m.valor)}${m.parcial ? `, mês ${rotuloParcial}` : ""}`}
                 aria-pressed={ativo}
                 className="flex h-full cursor-pointer items-end"
               >
@@ -73,14 +88,20 @@ export function GraficoFaturamento({ meses, ano, inicial }: { meses: MesFat[]; a
           })}
         </div>
       </div>
-      <div className="grid grid-cols-12 gap-1.5 pl-14">
+      <div className="grid grid-cols-12 gap-0.5 pl-11 sm:gap-1.5 sm:pl-14">
         {meses.map((m, i) => (
           <span key={m.nome} className={`text-center text-xs font-bold ${i === sel ? "text-forte" : "text-apagado"}`}>
-            {m.curto}
+            {/* No celular cada coluna tem uns 20px: só a inicial cabe. */}
+            <span className="sm:hidden" aria-hidden="true">
+              {m.curto[0]}
+            </span>
+            <span className="hidden sm:inline">{m.curto}</span>
           </span>
         ))}
       </div>
-      <p className="text-sm text-apagado">Toque ou passe o mouse numa barra para ver o valor. Barra vazada: mês ainda em andamento.</p>
+      <p className="text-sm text-apagado">
+        Toque ou passe o mouse numa barra para ver o valor.{temParcial ? ` Barra vazada: mês ${rotuloParcial}.` : ""}
+      </p>
     </section>
   );
 }

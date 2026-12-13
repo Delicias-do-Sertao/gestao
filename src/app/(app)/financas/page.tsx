@@ -16,6 +16,12 @@ function pct(a: number, b: number): string {
   const d = ((a - b) / b) * 100;
   return (d >= 0 ? "+" : "−") + Math.abs(d).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
 }
+/** Cor da variação: verde se subiu, vermelho se caiu. */
+function corPct(a: number, b: number): string {
+  if (!b || a === b) return "";
+  return a > b ? "text-alta" : "text-alerta";
+}
+const dataBr = (iso: string) => iso.split("-").reverse().join("/");
 
 export default async function FaturamentoPage({ searchParams }: PageProps<"/financas">) {
   await exigirFinancas();
@@ -23,9 +29,10 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
   const hoje = hojeNatal();
   const anoAtual = Number(hoje.mes.slice(0, 4));
 
-  const [{ data }, { data: ultimo }] = await Promise.all([
+  const [{ data }, { data: ultimo }, { data: primeiro }] = await Promise.all([
     supabase.from("lancamentos_mensal").select("mes, total, simulado, vendas").eq("tipo", "entrada").order("mes").range(0, 4999),
     supabase.from("lancamentos").select("data").eq("tipo", "entrada").order("data", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("lancamentos").select("data").eq("tipo", "entrada").order("data", { ascending: true }).limit(1).maybeSingle(),
   ]);
 
   // Soma por ano e mês (a view separa por categoria).
@@ -55,22 +62,34 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
   const mesLimite = Number(limite.slice(5, 7)) - 1;
   const fimDoMes = new Date(Date.UTC(anoLimite, mesLimite + 1, 0)).getUTCDate();
   const limiteParcial = Number(limite.slice(8, 10)) < fimDoMes;
-  const dataLimite = limite.split("-").reverse().join("/");
+  const dataLimite = dataBr(limite);
+  // Se os dados param antes de hoje (backup antigo), o último mês está incompleto, não "em andamento".
+  const rotuloParcial = limite < hojeIso ? "incompleto" : "em andamento";
+
+  // O primeiro mês com dados também fica incompleto se não começou no dia 1.
+  const inicio = primeiro?.data ? String(primeiro.data) : null;
+  const anoInicio = inicio ? Number(inicio.slice(0, 4)) : -1;
+  const mesInicio = inicio && Number(inicio.slice(8, 10)) > 1 ? Number(inicio.slice(5, 7)) - 1 : -1;
+  const inicioParcial = (a: number) => (a === anoInicio ? mesInicio : -1);
 
   const v = porAno.get(ano) ?? Array(12).fill(0);
   const qtd = vendasPorAno.get(ano) ?? Array(12).fill(0);
   const ant = porAno.get(ano - 1) ?? null;
   const ultimoComDado = ano < anoLimite ? 11 : ano === anoLimite ? mesLimite : -1;
   const parcial = ano === anoLimite && limiteParcial ? mesLimite : -1;
+  const parcialInicio = inicioParcial(ano);
+  const ehParcial = (i: number) => i === parcial || i === parcialInicio;
 
-  const fechados = v.map((x, i) => ({ x, i })).filter((o) => o.i !== parcial && o.i <= ultimoComDado && o.x > 0);
+  const fechados = v.map((x, i) => ({ x, i })).filter((o) => !ehParcial(o.i) && o.i <= ultimoComDado && o.x > 0);
   const total = v.reduce((s, x) => s + x, 0);
   const totalVendas = qtd.reduce((s, x) => s + x, 0);
   const media = fechados.length ? fechados.reduce((s, o) => s + o.x, 0) / fechados.length : 0;
   const melhor = fechados.length ? fechados.reduce((a, b) => (b.x > a.x ? b : a)) : null;
-  // Compara só os meses fechados que têm faturamento nos dois anos.
+  // Compara só os meses completos que têm faturamento nos dois anos.
   const n = parcial >= 0 ? parcial : ultimoComDado + 1;
-  const comuns = ant ? Array.from({ length: n }, (_, i) => i).filter((i) => v[i] > 0 && ant[i] > 0) : [];
+  const parcialAnt = inicioParcial(ano - 1);
+  const comparavel = (i: number) => !!ant && v[i] > 0 && ant[i] > 0 && !ehParcial(i) && i !== parcialAnt;
+  const comuns = Array.from({ length: n }, (_, i) => i).filter(comparavel);
   const totN = comuns.reduce((s, i) => s + v[i], 0);
   const antN = comuns.reduce((s, i) => s + (ant ? ant[i] : 0), 0);
   const notaComparacao = !comuns.length
@@ -84,9 +103,28 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
     curto: CURTOS[i],
     valor: x,
     vendas: qtd[i],
-    parcial: i === parcial,
-    futuro: i > ultimoComDado,
+    parcial: ehParcial(i),
+    // Sem dados: depois do último dia lançado ou antes do primeiro.
+    futuro: i > ultimoComDado || (ano === anoInicio && inicio !== null && i < Number(inicio.slice(5, 7)) - 1),
   }));
+  const temParcial = meses.some((m) => m.parcial);
+  const notaAno =
+    parcial >= 0
+      ? `Até ${NOMES[parcial].toLowerCase()} (mês ${rotuloParcial})`
+      : ultimoComDado < 11
+        ? `Até ${NOMES[ultimoComDado].toLowerCase()}`
+        : ano === anoInicio && inicio
+          ? `Dados a partir de ${dataBr(inicio)}`
+          : "12 meses fechados";
+  const faixaDatas = !inicio
+    ? null
+    : ano === anoInicio && ano === anoLimite
+      ? `Dados de ${dataBr(inicio)} a ${dataLimite}.`
+      : ano === anoInicio
+        ? `Dados a partir de ${dataBr(inicio)}.`
+        : ano === anoLimite
+          ? `Dados até ${dataLimite}.`
+          : null;
   const selecionadoInicial = parcial > 0 ? parcial - 1 : Math.max(0, Math.min(11, ultimoComDado));
   const vazio = total === 0;
 
@@ -116,7 +154,7 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
       {simulado ? (
         <p className="-mt-4 text-sm text-apagado">Dados simulados para teste. Serão trocados pelos números reais do Gdoor.</p>
       ) : (
-        ano === anoLimite && <p className="-mt-4 text-sm text-apagado">Faturamento bruto do Gdoor. Dados até {dataLimite}.</p>
+        <p className="-mt-4 text-sm text-apagado">Faturamento bruto do Gdoor.{faixaDatas ? ` ${faixaDatas}` : ""}</p>
       )}
 
       {vazio ? (
@@ -127,7 +165,7 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
             <Numero
               rotulo="Faturamento no ano"
               valor={reais(total)}
-              nota={parcial >= 0 ? `Até ${NOMES[parcial].toLowerCase()} (mês em andamento)` : ultimoComDado < 11 ? `Até ${NOMES[ultimoComDado].toLowerCase()}` : "12 meses fechados"}
+              nota={notaAno}
             />
             <Numero
               rotulo="Vendas no ano"
@@ -140,10 +178,11 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
               rotulo="Comparado ao ano anterior"
               valor={comuns.length ? pct(totN, antN) : "—"}
               nota={notaComparacao}
+              cor={comuns.length ? corPct(totN, antN) : ""}
             />
           </section>
 
-          <GraficoFaturamento meses={meses} ano={ano} inicial={selecionadoInicial} />
+          <GraficoFaturamento meses={meses} ano={ano} inicial={selecionadoInicial} rotuloParcial={rotuloParcial} temParcial={temParcial} />
 
           <section aria-label="Tabela mês a mês" className="flex flex-col gap-3">
             <h2 className="text-xl font-extrabold">Mês a mês</h2>
@@ -161,18 +200,26 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
                 </thead>
                 <tbody>
                   {meses.map((m, i) => {
-                    const anterior = i === 0 ? (ant ? ant[11] : 0) : v[i - 1];
+                    // Mês incompleto (de qualquer lado) não entra em comparação.
+                    const anteriorParcial = i === 0 ? inicioParcial(ano - 1) === 11 : ehParcial(i - 1);
+                    const anterior = anteriorParcial ? 0 : i === 0 ? (ant ? ant[11] : 0) : v[i - 1];
+                    const doAnoAnterior = !ant || i === parcialAnt ? 0 : ant[i];
+                    const semComparar = m.futuro || m.parcial;
                     return (
                       <tr key={m.nome} className={m.futuro ? "text-apagado" : ""}>
                         <th scope="row" className="border-b border-linha py-2.5 pr-3 text-left font-semibold">
                           {m.nome}
-                          {m.parcial && <span className="font-normal text-apagado"> (em andamento)</span>}
+                          {m.parcial && <span className="font-normal text-apagado"> ({rotuloParcial})</span>}
                         </th>
                         <td className="border-b border-linha p-2.5 text-right font-bold">{m.futuro ? "—" : reais(m.valor)}</td>
                         <td className="border-b border-linha p-2.5 text-right">{m.futuro || !m.vendas ? "—" : m.vendas.toLocaleString("pt-BR")}</td>
                         <td className="border-b border-linha p-2.5 text-right">{m.futuro || !m.vendas ? "—" : reaisCentavos(m.valor / m.vendas)}</td>
-                        <td className="border-b border-linha p-2.5 text-right">{m.futuro || m.parcial ? "—" : pct(m.valor, anterior)}</td>
-                        <td className="border-b border-linha py-2.5 pl-3 text-right">{m.futuro || m.parcial || !ant ? "—" : pct(m.valor, ant[i])}</td>
+                        <td className={`border-b border-linha p-2.5 text-right font-semibold ${semComparar ? "" : corPct(m.valor, anterior)}`}>
+                          {semComparar ? "—" : pct(m.valor, anterior)}
+                        </td>
+                        <td className={`border-b border-linha py-2.5 pl-3 text-right font-semibold ${semComparar ? "" : corPct(m.valor, doAnoAnterior)}`}>
+                          {semComparar ? "—" : pct(m.valor, doAnoAnterior)}
+                        </td>
                       </tr>
                     );
                   })}
@@ -186,11 +233,12 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
   );
 }
 
-function Numero({ rotulo, valor, nota }: { rotulo: string; valor: string; nota: string }) {
+function Numero({ rotulo, valor, nota, cor = "" }: { rotulo: string; valor: string; nota: string; cor?: string }) {
   return (
-    <div className="flex flex-col gap-1.5 border-b border-r border-forte p-5">
+    <div className="flex min-w-0 flex-col gap-1.5 border-b border-r border-forte p-5">
       <span className="larga text-xs font-semibold tracking-[0.14em] text-apagado">{rotulo}</span>
-      <span className="num text-[32px] font-extrabold leading-tight">{valor}</span>
+      {/* Valor numa linha só: em 5 colunas o número de 7 dígitos não cabe a 32px. */}
+      <span className={`num whitespace-nowrap text-[28px] font-extrabold leading-tight ${cor}`}>{valor}</span>
       <span className="text-sm text-apagado">{nota}</span>
     </div>
   );
