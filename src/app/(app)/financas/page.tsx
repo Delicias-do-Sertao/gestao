@@ -164,7 +164,7 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
         <>
           <section aria-label="Resumo do ano" className="grid grid-cols-1 border-l border-t border-forte sm:grid-cols-2 lg:grid-cols-5">
             <Numero
-              rotulo="Faturamento no ano"
+              rotulo="Faturamento"
               valor={reais(total)}
               nota={notaAno}
             />
@@ -176,7 +176,7 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
             <Numero rotulo="Média por mês" valor={reais(media)} nota="Só meses fechados" />
             <Numero rotulo="Melhor mês" valor={melhor ? reais(melhor.x) : "—"} nota={melhor ? `${NOMES[melhor.i]} de ${ano}` : "—"} />
             <Numero
-              rotulo="Comparado ao ano anterior"
+              rotulo="Vs. ano anterior"
               valor={comuns.length ? pct(totN, antN) : "—"}
               nota={notaComparacao}
               cor={comuns.length ? corPct(totN, antN) : ""}
