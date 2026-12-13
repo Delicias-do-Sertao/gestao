@@ -4,6 +4,7 @@ import { exigirFinancas } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { dataBr, escolherAno, inteiro, porcento, reais } from "@/lib/formato";
 import { Cabecalho, Numero, Quadros, SeletorAno } from "@/components/quadro";
+import { lerTudo } from "@/lib/paginar";
 
 export const metadata: Metadata = { title: "Produtos" };
 
@@ -21,7 +22,7 @@ function margem(itens: Produto[]): { pct: number | null; cobertura: number } {
   const total = itens.reduce((s, p) => s + p.valor, 0);
   return { pct: valor ? 1 - custo / valor : null, cobertura: total ? valor / total : 0 };
 }
-const fmtMargem = (m: number | null) => (m === null ? "—" : (m * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%");
+const fmtMargem = (m: number | null) => (m === null ? "—" : (m * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%");
 
 export default async function ProdutosPage({ searchParams }: PageProps<"/produtos">) {
   await exigirFinancas();
@@ -38,13 +39,16 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
   const anos = ultimoAno && primeiro?.[0] ? Array.from({ length: ultimoAno - primeiro[0].ano + 1 }, (_, i) => primeiro[0].ano + i) : [];
   const ano = escolherAno(anos, sp.ano);
 
-  const { data } = await supabase
-    .from("gdoor_produtos_ano")
-    .select("codigo, descricao, grupo, und, qtd, valor, custo, vendas")
-    .eq("ano", ano)
-    .order("valor", { ascending: false })
-    .range(0, 9999);
-  const produtos: Produto[] = (data ?? []).map((p) => ({ ...p, qtd: Number(p.qtd), valor: Number(p.valor), custo: Number(p.custo) }));
+  const data = await lerTudo((de, ate) =>
+    supabase
+      .from("gdoor_produtos_ano")
+      .select("codigo, descricao, grupo, und, qtd, valor, custo, vendas")
+      .eq("ano", ano)
+      .order("valor", { ascending: false })
+      .order("codigo")
+      .range(de, ate),
+  );
+  const produtos: Produto[] = data.map((p) => ({ ...p, qtd: Number(p.qtd), valor: Number(p.valor), custo: Number(p.custo) }));
 
   if (!produtos.length) {
     return (
@@ -117,7 +121,7 @@ export default async function ProdutosPage({ searchParams }: PageProps<"/produto
           valor={`${classes[0].n} produtos`}
           nota={`Fazem ${porcento(classes[0].valor, total, 0)} do faturamento`}
         />
-        <Numero rotulo="Margem estimada" valor={fmtMargem(geral.pct)} nota={`Sobre ${porcento(geral.cobertura, 1, 0)} das vendas, que têm custo`} />
+        <Numero rotulo="Margem estimada" valor={fmtMargem(geral.pct)} nota={`Custo cadastrado em ${porcento(geral.cobertura, 1, 0)} das vendas`} />
         <Numero
           rotulo="Abaixo do custo"
           valor={`${abaixoDoCusto.length} produtos`}

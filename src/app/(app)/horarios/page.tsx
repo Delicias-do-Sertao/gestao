@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { reaisCentavos } from "@/lib/financas";
 import { DIAS_SEMANA, dataBr, escolherAno, inteiro, porcento, reais } from "@/lib/formato";
 import { Cabecalho, Numero, Quadros, SeletorAno } from "@/components/quadro";
+import { lerTudo } from "@/lib/paginar";
 import { MapaCalor, type Celula } from "./mapa";
 
 export const metadata: Metadata = { title: "Dias e horários" };
@@ -13,11 +14,11 @@ type Linha = { ano: number; dia_semana: number; hora: number; dias: number; vend
 export default async function HorariosPage({ searchParams }: PageProps<"/horarios">) {
   await exigirFinancas();
   const supabase = await createClient();
-  const [{ data }, { data: carga }] = await Promise.all([
-    supabase.from("gdoor_horario").select("ano, dia_semana, hora, dias, vendas, valor").range(0, 9999),
+  const [data, { data: carga }] = await Promise.all([
+    lerTudo((de, ate) => supabase.from("gdoor_horario").select("ano, dia_semana, hora, dias, vendas, valor").order("ano").order("dia_semana").order("hora").range(de, ate)),
     supabase.from("gdoor_cargas").select("backup_ate").order("backup_ate", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const linhas = (data ?? []).map((l) => ({ ...l, valor: Number(l.valor) })) as Linha[];
+  const linhas = data.map((l) => ({ ...l, valor: Number(l.valor) })) as Linha[];
   const anos = [...new Set(linhas.map((l) => l.ano))].sort((a, b) => a - b);
   const ano = escolherAno(anos, (await searchParams).ano);
   const doAno = linhas.filter((l) => l.ano === ano);
@@ -138,7 +139,7 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         <h2 id="t-mapa" className="text-xl font-extrabold">Dia da semana × hora</h2>
         <p className="-mt-1 text-sm text-apagado">
           Faturamento médio em cada hora, num dia com venda. Quanto mais escuro, mais a loja vende.
-          {foraDoIntervalo > 0 ? ` Fora de ${primeiraHora}h–${ultimaHora + 1}h entram só ${porcento(foraDoIntervalo, total)} do ano.` : ""}
+          {foraDoIntervalo > 0 ? ` Fora de ${primeiraHora}h–${ultimaHora + 1}h entram só ${foraDoIntervalo / total < 0.001 ? "menos de 0,1%" : porcento(foraDoIntervalo, total)} do ano.` : ""}
         </p>
         <MapaCalor celulas={celulas} horas={horas} />
       </section>

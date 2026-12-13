@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hojeNatal, reaisCentavos } from "@/lib/financas";
 import { dataBr, inteiro, porcento, reais } from "@/lib/formato";
 import { Cabecalho, Numero, Quadros } from "@/components/quadro";
+import { lerTudo } from "@/lib/paginar";
 
 export const metadata: Metadata = { title: "Saúde dos dados" };
 
@@ -37,11 +38,13 @@ export default async function SaudePage() {
   const hojeIso = `${hoje.mes.slice(0, 8)}${String(hoje.dia).padStart(2, "0")}`;
   const anoAtual = Number(hoje.mes.slice(0, 4));
 
-  const [{ data: carga }, { data: alertasRaw }, { data: contasRaw }, { data: produtosAno }] = await Promise.all([
+  const [{ data: carga }, alertasRaw, contasRaw, produtosAno] = await Promise.all([
     supabase.from("gdoor_cargas").select("backup_ate, carregado_em, produtos_total, produtos_ativos, vendas_total, vendas_com_cliente").order("backup_ate", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("gdoor_cadastro_alertas").select("*").range(0, 9999),
-    supabase.from("gdoor_pagar_abertos").select("id, fornecedor, documento, emissao, vencimento, valor").order("vencimento").range(0, 9999),
-    supabase.from("gdoor_produtos_ano").select("ano, codigo, descricao, grupo, valor, custo, qtd, und").gte("ano", anoAtual - 1).range(0, 9999),
+    lerTudo((de, ate) => supabase.from("gdoor_cadastro_alertas").select("*").order("codigo").range(de, ate)),
+    lerTudo((de, ate) => supabase.from("gdoor_pagar_abertos").select("id, fornecedor, documento, emissao, vencimento, valor").order("id").range(de, ate)),
+    lerTudo((de, ate) =>
+      supabase.from("gdoor_produtos_ano").select("ano, codigo, descricao, grupo, valor, custo, qtd, und").gte("ano", anoAtual - 1).order("ano").order("codigo").range(de, ate),
+    ),
   ]);
 
   if (!carga) {
@@ -55,9 +58,9 @@ export default async function SaudePage() {
     );
   }
 
-  const alertas = (alertasRaw ?? []) as Alerta[];
+  const alertas = alertasRaw as Alerta[];
   const ativos = alertas.filter((a) => a.ativo);
-  const contas = ((contasRaw ?? []) as Conta[]).map((c) => ({ ...c, valor: Number(c.valor) }));
+  const contas = (contasRaw as Conta[]).map((c) => ({ ...c, valor: Number(c.valor) }));
   const backupAte = String(carga.backup_ate);
   const atraso = diasEntre(backupAte, hojeIso);
 
@@ -67,8 +70,8 @@ export default async function SaudePage() {
   const custoAcima = ativos.filter((a) => a.custo_acima_venda);
 
   // Vendidos abaixo do custo no ano mais recente com dados.
-  const anoVendas = Math.max(...(produtosAno ?? []).map((p) => p.ano), 0);
-  const abaixo = (produtosAno ?? [])
+  const anoVendas = Math.max(...produtosAno.map((p) => p.ano), 0);
+  const abaixo = produtosAno
     .filter((p) => p.ano === anoVendas && Number(p.custo) > Number(p.valor) && Number(p.valor) > 0)
     .map((p) => ({ ...p, valor: Number(p.valor), custo: Number(p.custo), perda: Number(p.custo) - Number(p.valor) }))
     .sort((a, b) => b.perda - a.perda);
