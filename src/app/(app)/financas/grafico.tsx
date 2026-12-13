@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export type MesFat = { nome: string; curto: string; valor: number; parcial: boolean; futuro: boolean };
+export type MesFat = { nome: string; curto: string; valor: number; vendas: number; parcial: boolean; futuro: boolean };
 
 const reais = (n: number) => "R$ " + Math.round(n).toLocaleString("pt-BR");
 
@@ -33,6 +33,7 @@ export function GraficoFaturamento({ meses, ano, inicial }: { meses: MesFat[]; a
             {atual.parcial ? " (em andamento)" : ""}:
           </span>{" "}
           <strong className="text-xl">{atual.futuro ? "—" : reais(atual.valor)}</strong>
+          {!atual.futuro && atual.vendas > 0 && <span className="text-apagado"> · {atual.vendas.toLocaleString("pt-BR")} vendas</span>}
         </p>
       </div>
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirFinancas } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { hojeNatal } from "@/lib/financas";
+import { hojeNatal, reaisCentavos } from "@/lib/financas";
 import { GraficoFaturamento, type MesFat } from "./grafico";
 
 export const metadata: Metadata = { title: "Faturamento mensal" };
@@ -22,39 +22,54 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
   const supabase = await createClient();
   const hoje = hojeNatal();
   const anoAtual = Number(hoje.mes.slice(0, 4));
-  const mesAtual = Number(hoje.mes.slice(5, 7)) - 1;
 
-  const { data } = await supabase
-    .from("lancamentos_mensal")
-    .select("mes, total, simulado")
-    .eq("tipo", "entrada")
-    .order("mes")
-    .range(0, 4999);
+  const [{ data }, { data: ultimo }] = await Promise.all([
+    supabase.from("lancamentos_mensal").select("mes, total, simulado, vendas").eq("tipo", "entrada").order("mes").range(0, 4999),
+    supabase.from("lancamentos").select("data").eq("tipo", "entrada").order("data", { ascending: false }).limit(1).maybeSingle(),
+  ]);
 
   // Soma por ano e mês (a view separa por categoria).
   const porAno = new Map<number, number[]>();
+  const vendasPorAno = new Map<number, number[]>();
   let simulado = false;
   for (const l of data ?? []) {
     const a = Number(String(l.mes).slice(0, 4));
     const m = Number(String(l.mes).slice(5, 7)) - 1;
-    if (!porAno.has(a)) porAno.set(a, Array(12).fill(0));
+    if (!porAno.has(a)) {
+      porAno.set(a, Array(12).fill(0));
+      vendasPorAno.set(a, Array(12).fill(0));
+    }
     porAno.get(a)![m] += Number(l.total);
+    vendasPorAno.get(a)![m] += Number(l.vendas ?? 0);
     if (l.simulado) simulado = true;
   }
   const anos = [...porAno.keys()].sort((a, b) => a - b);
   const pedido = Number((await searchParams).ano);
   const ano = anos.includes(pedido) ? pedido : anos.includes(anoAtual) ? anoAtual : (anos.at(-1) ?? anoAtual);
 
+  // Os dados valem até o último dia lançado (ou até hoje, o que vier antes).
+  // O mês desse dia fica "em andamento" se não chegou ao último dia do mês.
+  const hojeIso = `${hoje.mes.slice(0, 8)}${String(hoje.dia).padStart(2, "0")}`;
+  const limite = ultimo?.data && ultimo.data < hojeIso ? String(ultimo.data) : hojeIso;
+  const anoLimite = Number(limite.slice(0, 4));
+  const mesLimite = Number(limite.slice(5, 7)) - 1;
+  const fimDoMes = new Date(Date.UTC(anoLimite, mesLimite + 1, 0)).getUTCDate();
+  const limiteParcial = Number(limite.slice(8, 10)) < fimDoMes;
+  const dataLimite = limite.split("-").reverse().join("/");
+
   const v = porAno.get(ano) ?? Array(12).fill(0);
+  const qtd = vendasPorAno.get(ano) ?? Array(12).fill(0);
   const ant = porAno.get(ano - 1) ?? null;
-  const parcial = ano === anoAtual ? mesAtual : -1;
-  const ultimoComDado = ano < anoAtual ? 11 : ano === anoAtual ? mesAtual : -1;
+  const ultimoComDado = ano < anoLimite ? 11 : ano === anoLimite ? mesLimite : -1;
+  const parcial = ano === anoLimite && limiteParcial ? mesLimite : -1;
 
   const fechados = v.map((x, i) => ({ x, i })).filter((o) => o.i !== parcial && o.i <= ultimoComDado && o.x > 0);
   const total = v.reduce((s, x) => s + x, 0);
+  const totalVendas = qtd.reduce((s, x) => s + x, 0);
   const media = fechados.length ? fechados.reduce((s, o) => s + o.x, 0) / fechados.length : 0;
   const melhor = fechados.length ? fechados.reduce((a, b) => (b.x > a.x ? b : a)) : null;
-  const n = parcial >= 0 ? parcial : 12;
+  // Compara os mesmos meses fechados dos dois anos.
+  const n = parcial >= 0 ? parcial : ultimoComDado + 1;
   const totN = v.slice(0, n).reduce((s, x) => s + x, 0);
   const antN = ant ? ant.slice(0, n).reduce((s, x) => s + x, 0) : 0;
 
@@ -62,6 +77,7 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
     nome: NOMES[i],
     curto: CURTOS[i],
     valor: x,
+    vendas: qtd[i],
     parcial: i === parcial,
     futuro: i > ultimoComDado,
   }));
@@ -91,14 +107,27 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
         )}
       </div>
 
-      {simulado && <p className="-mt-4 text-sm text-apagado">Dados simulados para teste. Serão trocados pelos números reais do Gdoor.</p>}
+      {simulado ? (
+        <p className="-mt-4 text-sm text-apagado">Dados simulados para teste. Serão trocados pelos números reais do Gdoor.</p>
+      ) : (
+        ano === anoLimite && <p className="-mt-4 text-sm text-apagado">Faturamento bruto do Gdoor. Dados até {dataLimite}.</p>
+      )}
 
       {vazio ? (
         <p className="border border-forte px-5 py-12 text-center text-lg">Nenhum faturamento lançado em {ano}.</p>
       ) : (
         <>
-          <section aria-label="Resumo do ano" className="grid grid-cols-1 border-l border-t border-forte sm:grid-cols-2 lg:grid-cols-4">
-            <Numero rotulo="Faturamento no ano" valor={reais(total)} nota={parcial >= 0 ? `Até ${NOMES[parcial].toLowerCase()} (mês em andamento)` : "12 meses fechados"} />
+          <section aria-label="Resumo do ano" className="grid grid-cols-1 border-l border-t border-forte sm:grid-cols-2 lg:grid-cols-5">
+            <Numero
+              rotulo="Faturamento no ano"
+              valor={reais(total)}
+              nota={parcial >= 0 ? `Até ${NOMES[parcial].toLowerCase()} (mês em andamento)` : ultimoComDado < 11 ? `Até ${NOMES[ultimoComDado].toLowerCase()}` : "12 meses fechados"}
+            />
+            <Numero
+              rotulo="Vendas no ano"
+              valor={totalVendas ? totalVendas.toLocaleString("pt-BR") : "—"}
+              nota={totalVendas ? `Ticket médio ${reaisCentavos(total / totalVendas)}` : "Sem contagem de vendas"}
+            />
             <Numero rotulo="Média por mês" valor={reais(media)} nota="Só meses fechados" />
             <Numero rotulo="Melhor mês" valor={melhor ? reais(melhor.x) : "—"} nota={melhor ? `${NOMES[melhor.i]} de ${ano}` : "—"} />
             <Numero
@@ -113,11 +142,13 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
           <section aria-label="Tabela mês a mês" className="flex flex-col gap-3">
             <h2 className="text-xl font-extrabold">Mês a mês</h2>
             <div className="overflow-x-auto border-t border-forte">
-              <table className="num w-full min-w-[520px] border-collapse text-base">
+              <table className="num w-full min-w-[760px] border-collapse text-base">
                 <thead>
                   <tr className="larga text-left text-xs tracking-[0.14em] text-apagado">
                     <th scope="col" className="border-b border-forte py-3 pr-3 font-semibold">Mês</th>
                     <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Faturamento</th>
+                    <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Vendas</th>
+                    <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Ticket médio</th>
                     <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Vs. mês anterior</th>
                     <th scope="col" className="border-b border-forte py-3 pl-3 text-right font-semibold">Vs. ano anterior</th>
                   </tr>
@@ -132,6 +163,8 @@ export default async function FaturamentoPage({ searchParams }: PageProps<"/fina
                           {m.parcial && <span className="font-normal text-apagado"> (em andamento)</span>}
                         </th>
                         <td className="border-b border-linha p-2.5 text-right font-bold">{m.futuro ? "—" : reais(m.valor)}</td>
+                        <td className="border-b border-linha p-2.5 text-right">{m.futuro || !m.vendas ? "—" : m.vendas.toLocaleString("pt-BR")}</td>
+                        <td className="border-b border-linha p-2.5 text-right">{m.futuro || !m.vendas ? "—" : reaisCentavos(m.valor / m.vendas)}</td>
                         <td className="border-b border-linha p-2.5 text-right">{m.futuro || m.parcial ? "—" : pct(m.valor, anterior)}</td>
                         <td className="border-b border-linha py-2.5 pl-3 text-right">{m.futuro || m.parcial || !ant ? "—" : pct(m.valor, ant[i])}</td>
                       </tr>
