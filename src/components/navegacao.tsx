@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
+  { href: "/", rotulo: "Receita x Custo" },
   { href: "/financas", rotulo: "Faturamento" },
   { href: "/horarios", rotulo: "Dias e horários" },
   { href: "/produtos", rotulo: "Produtos" },
@@ -17,7 +18,7 @@ export function Navegacao() {
     <nav aria-label="Páginas" className="order-last -mx-5 w-[calc(100%+2.5rem)] overflow-x-auto px-5 md:order-none md:mx-0 md:w-auto md:px-0">
       <ul className="flex gap-1">
         {LINKS.map((l) => {
-          const ativo = atual === l.href || atual.startsWith(l.href + "/");
+          const ativo = atual === l.href || (l.href !== "/" && atual.startsWith(l.href + "/"));
           return (
             <li key={l.href}>
               <Link
