@@ -2,12 +2,12 @@
 
 # Gestão Delícias do Sertão
 
-Painel interno em https://gestao.deliciasdosertaorn.com.br: faturamento mensal (`/financas`), dias e horários (`/horarios`), produtos com curva ABC e margem estimada (`/produtos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
+Painel interno em https://gestao.deliciasdosertaorn.com.br: faturamento mensal (`/financas`), dias e horários (`/horarios`), produtos com curva ABC e margem estimada (`/produtos`), custos com lançamento manual de despesas (`/custos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
 
 ## Stack e deploy
 
 - Next.js 16 (App Router, `src/proxy.ts`), React 19, Tailwind v4 (cores em `src/app/globals.css`).
-- Supabase (projeto `yneblchzcfeaacftrihm`). Migrations em `supabase/migrations/0001`–`0005`, rodadas à mão no SQL Editor.
+- Supabase (projeto `yneblchzcfeaacftrihm`). Migrations em `supabase/migrations/0001`–`0006`, rodadas à mão no SQL Editor.
 - Vercel, projeto `delicias-gestao`. **Não é ligado ao Git**: push no GitHub não publica. Para publicar: `npx vercel deploy --prod` (pede `npx vercel login` uma vez).
 - Antes de publicar: `npm run build`. Os erros de `PageProps`/`LayoutProps` no `tsc` puro são tipos gerados pelo Next e somem no build.
 
@@ -15,7 +15,11 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: faturamento mensal (
 
 - Tabela `public.lancamentos`: uma linha por lançamento (`tipo` entrada/saída, `data`, `valor`, `categoria`, `origem` manual/importado/simulado, `vendas` = quantidade de vendas).
 - View `public.lancamentos_mensal`: soma por mês e categoria; é o que o dashboard lê. RLS por `nivel_financas` do usuário.
-- **Hoje só há entradas reais do Gdoor**: uma linha por dia com venda, `categoria = 'Vendas (Gdoor)'`, `origem = 'importado'`, de 05/02/2025 a 26/10/2026 (backup da loja de 27/10/2026). Não há despesas: os dados simulados (`seed_financas_simulado.sql`) foram apagados.
+- **Entradas** vêm do Gdoor: uma linha por dia com venda, `categoria = 'Vendas (Gdoor)'`, `origem = 'importado'`, desde 05/02/2025.
+- **Saídas** (migration 0006): toda saída tem categoria cadastrada em `categorias_custo` (trigger `lancamentos_categoria` barra categoria desconhecida), com `natureza` mercadoria / fixo / variável / retirada.
+  - `Custo das mercadorias (Gdoor)`: uma linha por dia, `origem = 'importado'`, = custo cadastrado do item × quantidade, nas mesmas vendas do faturamento. Categoria `automatica`: só a carga lança.
+  - O resto é lançado à mão em `/custos` (`origem = 'manual'`, data = dia 1 do mês). Um custo lançado em vários meses de uma vez gera uma linha por mês com o mesmo `grupo` (uuid), para excluir junto.
+  - Resultado em `/custos` = faturamento − mercadorias − (fixo + variável). Retirada do dono fica à parte.
 - Tabelas de detalhe do Gdoor (migration 0005, só leitura para quem tem Finanças; recarregadas inteiras a cada carga):
   - `gdoor_horario`: vendas por ano × dia da semana (0 = domingo) × hora, com `dias` = dias daquele dia da semana com venda (para médias).
   - `gdoor_produtos_ano`: valor, quantidade, cupons e `custo` (custo cadastrado × quantidade, **estimativa**) por produto e ano.
@@ -27,6 +31,12 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: faturamento mensal (
 - Notas, ações e KPIs vêm do `seed.sql` com a memória do diagnóstico de 07/12/2026 (fora do repositório). Os números ali são estimativas não confirmadas.
 
 
+
+### Custos: o que o Gdoor tem e o que não serve
+
+- **Contas a pagar (`PAGAR`) não servem como custo.** Só têm parcelas de NF de fornecedor de um período curto, nunca foram baixadas, cobrem uma fração das compras e não têm tipo, centro de custo nem plano de contas (`TIPO_DOC`, `CTO_CUSTO`, `NUM_CONTA` vazios; `PLACONTA` vazia). Ficam só na Saúde dos dados.
+- `COMPRAS`, `CAIXA`, `LANBANCO` e `MOVDIARIO` estão vazias: a loja não registra despesas no Gdoor.
+- O custo das mercadorias usa `ITEVENDAS.VALOR_CUSTO` (custo **unitário** no momento da venda) × `QTD`. Mês com muita venda de produto sem custo cadastrado sai com custo baixo: a Saúde dos dados e a consulta de "% vendido sem custo" por mês mostram isso.
 
 ### Faturamento bruto (regra combinada com o dono)
 
@@ -41,9 +51,9 @@ Passo a passo completo na skill `atualizar-faturamento-gdoor` (`.claude/skills/`
 1. Na loja, faça o backup do Gdoor (`DATAGES.FDB`; vem num `.rar`).
 2. Extraia em `C:\Users\Pedro\firebird-loja\db\`, substituindo o `DATAGES.FDB` antigo.
 3. Abra o Docker Desktop e suba o Firebird: `docker start fb-loja` (Firebird 5, porta 3050, SYSDBA/masterkey; o container lê essa pasta).
-4. Gere a carga, refazendo o faturamento a partir do mês do último dado já carregado (as tabelas de detalhe vêm inteiras):
+4. Gere a carga, refazendo faturamento e custo das mercadorias a partir do mês do último dado já carregado (as tabelas de detalhe vêm inteiras):
    `bash scripts/gdoor/gerar-carga.sh 2026-10-01 > carga.sql`
 5. Cole `carga.sql` no SQL Editor do Supabase e rode (~500 KB; passe pela área de transferência, veja a skill). A consulta do fim mostra quantas linhas cada tabela recebeu.
-6. Abra `/financas`, `/horarios`, `/produtos` e `/saude` e confira. Não precisa publicar nada: o painel lê direto do banco.
+6. Abra `/financas`, `/custos`, `/horarios`, `/produtos` e `/saude` e confira. Não precisa publicar nada: o painel lê direto do banco.
 
 Não commite os `carga.sql` gerados (são dados do caixa da loja).

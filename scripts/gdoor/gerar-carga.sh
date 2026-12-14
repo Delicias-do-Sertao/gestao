@@ -67,6 +67,17 @@ FROM (SELECT CAST(V.DATA_EMISSAO AS DATE) D, SUM(V.VALOR_TOT_NOTA) T, COUNT(*) N
 ORDER BY D;")"
 [ -n "$DIARIO" ] || { echo "Nenhuma venda a partir de $INICIO. O container $CONTAINER está rodando com o backup certo?" >&2; exit 1; }
 
+# 1b. Custo das mercadorias vendidas por dia (a partir de INICIO): custo cadastrado no item × quantidade,
+#     nas mesmas vendas do faturamento. É uma estimativa: vale o custo que estava no cadastro na hora da venda.
+#     As contas a pagar do Gdoor NÃO servem como custo: só cobrem parte das compras e pararam de ser lançadas.
+CMV="$(fb "SELECT '(''saida'', ' || $(dat "D") || ', ' || CAST(CAST(C AS NUMERIC(15,2)) AS VARCHAR(20))
+       || ', ''Custo das mercadorias (Gdoor)'', ''Custo dos itens vendidos no dia (Gdoor)'', ''importado'', null)'
+FROM (SELECT CAST(V.DATA_EMISSAO AS DATE) D, SUM(COALESCE(I.VALOR_CUSTO, 0) * I.QTD) C
+      FROM ITEVENDAS I JOIN VENDAS V ON V.ID = I.ID_VENDAS
+      WHERE $VALIDA AND COALESCE(I.CANCELADA, 0) = 0 AND CAST(V.DATA_EMISSAO AS DATE) >= DATE '$INICIO' GROUP BY 1)
+WHERE C > 0
+ORDER BY D;")"
+
 # 2. Por ano, dia da semana (0 = domingo) e hora, com quantos dias daquele dia da semana tiveram venda.
 HORARIO="$(fb "SELECT '(' || X.A || ', ' || X.DS || ', ' || X.H || ', ' || D.DIAS || ', ' || X.N || ', ' || CAST(CAST(X.T AS NUMERIC(15,2)) AS VARCHAR(20)) || ')'
 FROM (SELECT EXTRACT(YEAR FROM V.DATA_EMISSAO) A, EXTRACT(WEEKDAY FROM V.DATA_EMISSAO) DS, EXTRACT(HOUR FROM V.HORA_SAIDA) H,
@@ -111,13 +122,19 @@ CARGA="$(fb "SELECT '(' || $(dat "(SELECT MAX(CAST(V.DATA_EMISSAO AS DATE)) FROM
        || (SELECT COUNT(*) FROM VENDAS V WHERE $VALIDA AND COALESCE(V.CLIENTE, 0) <> 0) || ')'
 FROM RDB\$DATABASE;")"
 
+# Se o Firebird cair no meio (ex.: Docker reiniciando), as consultas voltam vazias e a carga
+# apagaria tabelas no painel. Melhor parar.
+for t in CMV HORARIO PRODUTOS ALERTAS CARGA; do
+  [ -n "${!t}" ] || { echo "ERRO: a consulta $t voltou vazia. O container $CONTAINER caiu no meio? Rode de novo." >&2; exit 1; }
+done
+
 PRIMEIRO="$(printf '%s\n' "$DIARIO" | head -1 | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}')"
 ULTIMO="$(printf '%s\n' "$DIARIO" | tail -1 | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}')"
 conta() { [ -n "$1" ] && printf '%s\n' "$1" | wc -l | tr -d ' ' || echo 0; }
 
 cat <<SQL
 -- Carga do Gdoor gerada por scripts/gdoor/gerar-carga.sh em $(date +%Y-%m-%d).
--- Faturamento diário de $PRIMEIRO a $ULTIMO ($(conta "$DIARIO") dias com venda), mais horários,
+-- Faturamento e custo das mercadorias por dia de $PRIMEIRO a $ULTIMO ($(conta "$DIARIO") dias com venda), mais horários,
 -- produtos, alertas do cadastro e contas a pagar em aberto.
 -- Cole no SQL Editor do Supabase e rode. Pode rodar de novo sem duplicar.
 -- CONTÉM DADOS DO CAIXA DA LOJA: não commite.
@@ -125,8 +142,9 @@ cat <<SQL
 begin;
 
 delete from public.lancamentos
-where origem = 'importado' and categoria = 'Vendas (Gdoor)' and data >= '$INICIO';
+where origem = 'importado' and categoria in ('Vendas (Gdoor)', 'Custo das mercadorias (Gdoor)') and data >= '$INICIO';
 $(inserir lancamentos "tipo, data, valor, categoria, descricao, origem, vendas" "$DIARIO")
+$(inserir lancamentos "tipo, data, valor, categoria, descricao, origem, vendas" "$CMV")
 
 delete from public.gdoor_horario;
 $(inserir gdoor_horario "ano, dia_semana, hora, dias, vendas, valor" "$HORARIO")
@@ -147,6 +165,7 @@ commit;
 
 -- Conferência: uma linha por tabela e o faturamento por mês carregado.
 select 'lancamentos (Gdoor)' as tabela, count(*) as linhas from public.lancamentos where categoria = 'Vendas (Gdoor)'
+union all select 'custo das mercadorias (Gdoor)', count(*) from public.lancamentos where categoria = 'Custo das mercadorias (Gdoor)'
 union all select 'gdoor_horario', count(*) from public.gdoor_horario
 union all select 'gdoor_produtos_ano', count(*) from public.gdoor_produtos_ano
 union all select 'gdoor_cadastro_alertas', count(*) from public.gdoor_cadastro_alertas
@@ -154,4 +173,4 @@ union all select 'gdoor_pagar_abertos', count(*) from public.gdoor_pagar_abertos
 union all select 'gdoor_cargas', count(*) from public.gdoor_cargas;
 SQL
 
-echo "OK: faturamento $(conta "$DIARIO") dias ($PRIMEIRO a $ULTIMO); horário $(conta "$HORARIO"); produtos $(conta "$PRODUTOS"); alertas $(conta "$ALERTAS"); contas a pagar $(conta "$PAGAR")." >&2
+echo "OK: faturamento $(conta "$DIARIO") dias ($PRIMEIRO a $ULTIMO); custo das mercadorias $(conta "$CMV") dias; horário $(conta "$HORARIO"); produtos $(conta "$PRODUTOS"); alertas $(conta "$ALERTAS"); contas a pagar $(conta "$PAGAR")." >&2

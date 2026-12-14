@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/financas", rotulo: "Faturamento" },
   { href: "/horarios", rotulo: "Dias e horários" },
   { href: "/produtos", rotulo: "Produtos" },
+  { href: "/custos", rotulo: "Custos" },
   { href: "/saude", rotulo: "Saúde dos dados" },
 ];
 

@@ -5,7 +5,7 @@ description: Atualiza o faturamento e as vendas do painel de gestão a partir de
 
 # Atualizar o faturamento a partir de um backup do Gdoor
 
-O painel lê do Supabase: `/financas` da tabela `public.lancamentos`; `/horarios`, `/produtos` e `/saude` das tabelas `gdoor_*` (migration 0005), que a mesma carga recarrega inteiras. Os dados vêm do banco Firebird do Gdoor, copiado da loja. A regra do faturamento bruto está no `CLAUDE.md`; não mude sem falar com o dono.
+O painel lê do Supabase: `/financas` e `/custos` da tabela `public.lancamentos` (faturamento e custo das mercadorias por dia; as despesas manuais nunca são tocadas pela carga); `/horarios`, `/produtos` e `/saude` das tabelas `gdoor_*` (migration 0005), que a mesma carga recarrega inteiras. Os dados vêm do banco Firebird do Gdoor, copiado da loja. A regra do faturamento bruto está no `CLAUDE.md`; não mude sem falar com o dono.
 
 ## 1. Achar e extrair o backup
 
@@ -34,7 +34,7 @@ Da raiz do repositório:
 bash scripts/gdoor/gerar-carga.sh AAAA-MM-01 > "<scratchpad>/carga.sql"
 ```
 
-O script imprime no stderr quantos dias e o intervalo, e quantas linhas de horário, produtos, alertas e contas a pagar. Se aparecer "Malformed string", o texto não está sendo lido como WIN1252: confira a função `fb` do script. Antes de carregar:
+O script imprime no stderr quantos dias e o intervalo, quantos dias de custo das mercadorias, e quantas linhas de horário, produtos, alertas e contas a pagar. Se alguma consulta voltar vazia (ex.: o Docker reiniciou no meio), o script para com ERRO em vez de gerar uma carga que apagaria tabelas: rode de novo. Se aparecer "Malformed string", o texto não está sendo lido como WIN1252: confira a função `fb` do script. Antes de carregar:
 - Some por mês (vendas e faturamento) e mostre ao usuário numa tabela.
 - Desconfie de mês com queda ou alta muito fora do padrão e de dia com valor zero: confira no Firebird antes.
 - **Não commite** o `carga.sql`.
