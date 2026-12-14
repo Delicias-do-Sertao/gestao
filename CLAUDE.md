@@ -7,7 +7,7 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita
 ## Stack e deploy
 
 - Next.js 16 (App Router, `src/proxy.ts`), React 19, Tailwind v4 (cores em `src/app/globals.css`).
-- Supabase (projeto `yneblchzcfeaacftrihm`). Migrations em `supabase/migrations/0001`–`0006`, rodadas à mão no SQL Editor.
+- Supabase (projeto `yneblchzcfeaacftrihm`). Migrations em `supabase/migrations/0001`–`0007`, rodadas à mão no SQL Editor.
 - Vercel, projeto `delicias-gestao`. **Não é ligado ao Git**: push no GitHub não publica. Para publicar: `npx vercel deploy --prod` (pede `npx vercel login` uma vez).
 - Antes de publicar: `npm run build`. Os erros de `PageProps`/`LayoutProps` no `tsc` puro são tipos gerados pelo Next e somem no build.
 
@@ -26,6 +26,16 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita
   - `gdoor_cadastro_alertas`: produtos com estoque negativo, sem grupo, sem custo ou custo acima da venda.
   - `gdoor_pagar_abertos`: contas a pagar lançadas e nunca baixadas.
   - `gdoor_cargas`: data final do backup e contagens gerais.
+  - `gdoor_produtos_ignorados` (migration 0007): cadastro que não conta. Ver abaixo.
+
+### Produtos ignorados (cadastro que não conta)
+
+Os dados do Gdoor começam em 05/02/2025; o cadastro veio de um sistema antigo, com estoque inicial que nunca mexeu. Por isso mais de dois terços dos produtos cadastrados nunca venderam. A carga aplica uma regra (variáveis `IGNORADO`, `IRRELEVANTE_VALOR` e `IRRELEVANTE_DIAS` em `scripts/gdoor/gerar-carga.sh`):
+
+- **Nunca vendeu**: nenhuma venda válida desde o começo dos dados.
+- **Venda irrelevante**: vendeu menos de R$ 50 no total e a última venda tem mais de 180 dias.
+
+Esses produtos ficam fora de `gdoor_produtos_ano` (curva ABC) e de `gdoor_cadastro_alertas`, e vão para `gdoor_produtos_ignorados`, que a Saúde dos dados lista para o dono inativar no Gdoor. A regra roda a cada carga: produto que voltar a vender volta sozinho. O faturamento e o custo das mercadorias **não** mudam (vêm das vendas, não da lista de produtos). Para mudar os limites, mexa só nessas variáveis.
 - Não há forma de pagamento nas vendas (`ESPECIE_PAG` vazio) e quase nenhuma venda tem cliente identificado: por isso não há telas disso (a Saúde dos dados aponta os dois).
 - O dashboard marca como **incompleto** o primeiro mês (se não começa no dia 1) e o último (se o dado para antes do fim do mês). Meses incompletos ficam fora das médias e comparações.
 - Notas, ações e KPIs vêm do `seed.sql` com a memória do diagnóstico de 07/12/2026 (fora do repositório). Os números ali são estimativas não confirmadas.

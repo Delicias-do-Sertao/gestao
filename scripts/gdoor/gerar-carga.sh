@@ -57,6 +57,19 @@ inserir() {
 #   a soma de ITEVENDAS.VALOR_TOTAL bate com VENDAS.VALOR_TOT_NOTA.
 VIROU_NFCE="EXISTS (SELECT 1 FROM PREVENDA_VENDA PVV JOIN VENDAS NF ON NF.ID = PVV.ID_VENDA WHERE PVV.ID_PREVENDA = V.ID AND NF.SAIDA = 'X' AND NF.PROCESSADA = 1 AND COALESCE(NF.CANCELADA, 0) = 0 AND COALESCE(NF.DENEGADA, 0) = 0)"
 VALIDA="V.SAIDA = 'X' AND V.MODELO IN ('65', 'PV') AND COALESCE(V.CANCELADA, 0) = 0 AND COALESCE(V.DENEGADA, 0) = 0 AND V.PROCESSADA = 1 AND NOT (V.MODELO = 'PV' AND $VIROU_NFCE)"
+
+# Produtos que não contam: cadastro que nunca vendeu desde o começo dos dados, ou que vendeu
+# quase nada (menos de R$ 50 no total) e está parado há mais de 180 dias. Ficam fora dos
+# produtos por ano e dos alertas do cadastro, e vão para gdoor_produtos_ignorados (Saúde dos dados).
+# A regra roda a cada carga: produto que voltar a vender sai da lista sozinho.
+IRRELEVANTE_VALOR=50
+IRRELEVANTE_DIAS=180
+VENDIDO="(SELECT I.CODIGO, SUM(I.VALOR_TOTAL) VAL, MAX(CAST(V.DATA_EMISSAO AS DATE)) ULT
+      FROM ITEVENDAS I JOIN VENDAS V ON V.ID = I.ID_VENDAS
+      WHERE $VALIDA AND COALESCE(I.CANCELADA, 0) = 0 GROUP BY 1)"
+FIM_DADOS="(SELECT MAX(CAST(V.DATA_EMISSAO AS DATE)) FROM VENDAS V WHERE $VALIDA)"
+# Usa o alias S (de $VENDIDO, em LEFT JOIN pelo código).
+IGNORADO="(S.CODIGO IS NULL OR (S.VAL < $IRRELEVANTE_VALOR AND S.ULT < DATEADD(-$IRRELEVANTE_DIAS DAY TO $FIM_DADOS)))"
 GRUPO="NULLIF(TRIM(TRAILING ':' FROM TRIM(G.DESCRICAO)), '')"
 
 # 1. Faturamento por dia (a partir de INICIO).
@@ -98,6 +111,8 @@ FROM (SELECT EXTRACT(YEAR FROM I.DATA_EMISSAO) A, I.CODIGO, SUM(I.QTD) Q, SUM(I.
       WHERE $VALIDA AND COALESCE(I.CANCELADA, 0) = 0 GROUP BY 1, 2) P
 JOIN ESTOQUE E ON E.CODIGO = P.CODIGO
 LEFT JOIN GRUPOS G ON G.ID = E.ID_GRUPO
+LEFT JOIN $VENDIDO S ON S.CODIGO = E.CODIGO
+WHERE NOT $IGNORADO
 ORDER BY P.A, P.T DESC;")"
 
 # 4. Produtos com problema no cadastro.
@@ -105,8 +120,17 @@ ALERTAS="$(fb "SELECT '(' || $(txt "E.CODIGO") || ', ' || $(txt "E.DESCRICAO") |
        || $(boo "TRIM(E.SITUACAO) = 'Ativo'") || ', ' || $(num "E.QTD") || ', ' || $(num "E.PRECO_CUSTO") || ', ' || $(num "E.PRECO_VENDA") || ', '
        || $(dat "E.ULTIMA_VENDA") || ', ' || $(boo "E.QTD < 0") || ', ' || $(boo "$GRUPO IS NULL") || ', '
        || $(boo "COALESCE(E.PRECO_CUSTO, 0) <= 0") || ', ' || $(boo "E.PRECO_VENDA > 0 AND E.PRECO_CUSTO > E.PRECO_VENDA") || ')'
-FROM ESTOQUE E LEFT JOIN GRUPOS G ON G.ID = E.ID_GRUPO
-WHERE E.QTD < 0 OR $GRUPO IS NULL OR COALESCE(E.PRECO_CUSTO, 0) <= 0 OR (E.PRECO_VENDA > 0 AND E.PRECO_CUSTO > E.PRECO_VENDA)
+FROM ESTOQUE E LEFT JOIN GRUPOS G ON G.ID = E.ID_GRUPO LEFT JOIN $VENDIDO S ON S.CODIGO = E.CODIGO
+WHERE NOT $IGNORADO AND (E.QTD < 0 OR $GRUPO IS NULL OR COALESCE(E.PRECO_CUSTO, 0) <= 0 OR (E.PRECO_VENDA > 0 AND E.PRECO_CUSTO > E.PRECO_VENDA))
+ORDER BY E.CODIGO;")"
+
+# 4b. Produtos ignorados (regra acima), para conferir na Saúde dos dados.
+IGNORADOS="$(fb "SELECT '(' || $(txt "E.CODIGO") || ', ' || $(txt "E.DESCRICAO") || ', ' || $(txt "$GRUPO") || ', '
+       || $(boo "TRIM(E.SITUACAO) = 'Ativo'") || ', ' || IIF(S.CODIGO IS NULL, '''nunca_vendeu''', '''venda_irrelevante''') || ', '
+       || $(num "E.QTD") || ', ' || $(num "E.PRECO_CUSTO") || ', ' || COALESCE(CAST(CAST(S.VAL AS NUMERIC(15,2)) AS VARCHAR(30)), '0') || ', '
+       || $(dat "S.ULT") || ')'
+FROM ESTOQUE E LEFT JOIN GRUPOS G ON G.ID = E.ID_GRUPO LEFT JOIN $VENDIDO S ON S.CODIGO = E.CODIGO
+WHERE $IGNORADO
 ORDER BY E.CODIGO;")"
 
 # 5. Contas a pagar lançadas e nunca baixadas.
@@ -124,7 +148,7 @@ FROM RDB\$DATABASE;")"
 
 # Se o Firebird cair no meio (ex.: Docker reiniciando), as consultas voltam vazias e a carga
 # apagaria tabelas no painel. Melhor parar.
-for t in CMV HORARIO PRODUTOS ALERTAS CARGA; do
+for t in CMV HORARIO PRODUTOS ALERTAS IGNORADOS CARGA; do
   [ -n "${!t}" ] || { echo "ERRO: a consulta $t voltou vazia. O container $CONTAINER caiu no meio? Rode de novo." >&2; exit 1; }
 done
 
@@ -155,6 +179,9 @@ $(inserir gdoor_produtos_ano "ano, codigo, descricao, grupo, und, qtd, valor, cu
 delete from public.gdoor_cadastro_alertas;
 $(inserir gdoor_cadastro_alertas "codigo, descricao, grupo, ativo, qtd, preco_custo, preco_venda, ultima_venda, estoque_negativo, sem_grupo, sem_custo, custo_acima_venda" "$ALERTAS")
 
+delete from public.gdoor_produtos_ignorados;
+$(inserir gdoor_produtos_ignorados "codigo, descricao, grupo, ativo, motivo, qtd, preco_custo, vendido, ultima_venda" "$IGNORADOS")
+
 delete from public.gdoor_pagar_abertos;
 $(inserir gdoor_pagar_abertos "id, fornecedor, documento, emissao, vencimento, valor" "$PAGAR")
 
@@ -169,8 +196,9 @@ union all select 'custo das mercadorias (Gdoor)', count(*) from public.lancament
 union all select 'gdoor_horario', count(*) from public.gdoor_horario
 union all select 'gdoor_produtos_ano', count(*) from public.gdoor_produtos_ano
 union all select 'gdoor_cadastro_alertas', count(*) from public.gdoor_cadastro_alertas
+union all select 'gdoor_produtos_ignorados', count(*) from public.gdoor_produtos_ignorados
 union all select 'gdoor_pagar_abertos', count(*) from public.gdoor_pagar_abertos
 union all select 'gdoor_cargas', count(*) from public.gdoor_cargas;
 SQL
 
-echo "OK: faturamento $(conta "$DIARIO") dias ($PRIMEIRO a $ULTIMO); custo das mercadorias $(conta "$CMV") dias; horário $(conta "$HORARIO"); produtos $(conta "$PRODUTOS"); alertas $(conta "$ALERTAS"); contas a pagar $(conta "$PAGAR")." >&2
+echo "OK: faturamento $(conta "$DIARIO") dias ($PRIMEIRO a $ULTIMO); custo das mercadorias $(conta "$CMV") dias; horário $(conta "$HORARIO"); produtos $(conta "$PRODUTOS"); alertas $(conta "$ALERTAS"); ignorados $(conta "$IGNORADOS"); contas a pagar $(conta "$PAGAR")." >&2

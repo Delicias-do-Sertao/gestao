@@ -22,6 +22,7 @@ type Alerta = {
   sem_custo: boolean;
   custo_acima_venda: boolean;
 };
+type Ignorado = { codigo: string; descricao: string; ativo: boolean; motivo: "nunca_vendeu" | "venda_irrelevante"; qtd: number | null; preco_custo: number | null; vendido: number; ultima_venda: string | null };
 type Conta = { id: number; fornecedor: string | null; documento: string | null; emissao: string | null; vencimento: string | null; valor: number };
 
 const LIMITE = 30;
@@ -38,12 +39,15 @@ export default async function SaudePage() {
   const hojeIso = `${hoje.mes.slice(0, 8)}${String(hoje.dia).padStart(2, "0")}`;
   const anoAtual = Number(hoje.mes.slice(0, 4));
 
-  const [{ data: carga }, alertasRaw, contasRaw, produtosAno] = await Promise.all([
+  const [{ data: carga }, alertasRaw, contasRaw, produtosAno, ignoradosRaw] = await Promise.all([
     supabase.from("gdoor_cargas").select("backup_ate, carregado_em, produtos_total, produtos_ativos, vendas_total, vendas_com_cliente").order("backup_ate", { ascending: false }).limit(1).maybeSingle(),
     lerTudo((de, ate) => supabase.from("gdoor_cadastro_alertas").select("*").order("codigo").range(de, ate)),
     lerTudo((de, ate) => supabase.from("gdoor_pagar_abertos").select("id, fornecedor, documento, emissao, vencimento, valor").order("id").range(de, ate)),
     lerTudo((de, ate) =>
       supabase.from("gdoor_produtos_ano").select("ano, codigo, descricao, grupo, valor, custo, qtd, und").gte("ano", anoAtual - 1).order("ano").order("codigo").range(de, ate),
+    ),
+    lerTudo((de, ate) =>
+      supabase.from("gdoor_produtos_ignorados").select("codigo, descricao, ativo, motivo, qtd, preco_custo, vendido, ultima_venda").order("codigo").range(de, ate),
     ),
   ]);
 
@@ -81,6 +85,17 @@ export default async function SaudePage() {
   const porFornecedor = [...contas.reduce((m, c) => m.set(c.fornecedor ?? "Sem fornecedor", (m.get(c.fornecedor ?? "Sem fornecedor") ?? 0) + c.valor), new Map<string, number>())]
     .sort((a, b) => b[1] - a[1]);
 
+  // Cadastro que não conta (regra na carga): nunca vendeu desde o começo dos dados, ou vendeu menos de R$ 50 e parou há 180 dias.
+  const ignorados = (ignoradosRaw as Ignorado[]).map((p) => {
+    const qtd = Number(p.qtd ?? 0);
+    return { ...p, qtd, vendido: Number(p.vendido), parado: qtd > 0 ? qtd * Number(p.preco_custo ?? 0) : 0 };
+  });
+  const nuncaVendeu = ignorados.filter((p) => p.motivo === "nunca_vendeu");
+  const fantasma = nuncaVendeu.filter((p) => p.qtd > 0).sort((a, b) => b.parado - a.parado);
+  const irrelevantes = ignorados.filter((p) => p.motivo === "venda_irrelevante").sort((a, b) => a.vendido - b.vendido);
+  const valorFantasma = fantasma.reduce((s, p) => s + p.parado, 0);
+  const listaIgnorados = [...fantasma, ...irrelevantes, ...nuncaVendeu.filter((p) => p.qtd <= 0)];
+
   const semCliente = carga.vendas_total - carga.vendas_com_cliente;
 
   return (
@@ -116,6 +131,30 @@ export default async function SaudePage() {
 
         <Item
           n={2}
+          titulo="Cadastro que não conta"
+          resumo={
+            ignorados.length
+              ? `${inteiro(ignorados.length)} produtos ficam fora do painel (produtos, curva ABC e os alertas abaixo). ${inteiro(nuncaVendeu.length)} nunca venderam desde que os dados começam, a maioria vinda do sistema antigo. Desses, ${inteiro(fantasma.length)} ainda aparecem com estoque, ${reais(valorFantasma)} a preço de custo: provavelmente estoque que não existe mais. Outros ${inteiro(irrelevantes.length)} venderam menos de R$ 50 no total e estão parados há mais de 180 dias (${reais(irrelevantes.reduce((s, p) => s + p.vendido, 0))} somados). Vale inativar no Gdoor e zerar o estoque dos que não existem. A lista é refeita a cada carga: se um produto voltar a vender, volta para o painel sozinho.`
+              : "Nenhum produto fora do painel."
+          }
+        >
+          {ignorados.length > 0 && (
+            <Tabela
+              cabecalho={["Produto", "Motivo", "Estoque", "Parado a custo", "Vendido"]}
+              linhas={listaIgnorados.map((p) => [
+                p.descricao + (p.ativo ? "" : " (inativo)"),
+                p.motivo === "nunca_vendeu" ? "Nunca vendeu" : `Vendeu pouco, parado desde ${p.ultima_venda ? dataBr(p.ultima_venda) : "—"}`,
+                num(p.qtd, 3),
+                p.parado ? reais(p.parado) : "—",
+                p.vendido ? reaisCentavos(p.vendido) : "—",
+              ])}
+              direita={[2, 3, 4]}
+            />
+          )}
+        </Item>
+
+        <Item
+          n={3}
           titulo="Estoque negativo"
           resumo={`${inteiro(negativos.length)} produtos ativos estão com estoque abaixo de zero. Isso acontece quando a mercadoria chega sem nota de entrada lançada no Gdoor. Enquanto for assim, o estoque e o valor parado em estoque não valem.`}
         >
@@ -127,7 +166,7 @@ export default async function SaudePage() {
         </Item>
 
         <Item
-          n={3}
+          n={4}
           titulo="Produtos sem grupo"
           resumo={`${inteiro(semGrupo.length)} produtos ativos não têm grupo. Nas vendas, eles aparecem como "Sem grupo" e escondem o peso real de cada categoria. Primeiro os vendidos mais recentemente.`}
         >
@@ -139,7 +178,7 @@ export default async function SaudePage() {
         </Item>
 
         <Item
-          n={4}
+          n={5}
           titulo={`Vendidos abaixo do custo em ${anoVendas}`}
           resumo={
             abaixo.length
@@ -157,7 +196,7 @@ export default async function SaudePage() {
         </Item>
 
         <Item
-          n={5}
+          n={6}
           titulo="Custo maior que o preço de venda, ou sem custo"
           resumo={`No cadastro, ${inteiro(custoAcima.length)} produtos ativos têm custo maior que o preço de venda e ${inteiro(semCusto.length)} não têm custo. Sem custo certo, a margem estimada da página Produtos fica incompleta.`}
         >
@@ -174,7 +213,7 @@ export default async function SaudePage() {
         </Item>
 
         <Item
-          n={6}
+          n={7}
           titulo="Contas a pagar abandonadas"
           resumo={
             contas.length
@@ -192,13 +231,13 @@ export default async function SaudePage() {
         </Item>
 
         <Item
-          n={7}
+          n={8}
           titulo="Vendas sem cliente"
           resumo={`${porcento(semCliente, carga.vendas_total, 0)} das vendas (${inteiro(semCliente)} de ${inteiro(carga.vendas_total)}) saem como consumidor não identificado. Sem cliente na venda não dá para saber quem volta, quem sumiu nem fazer fidelidade. Vale pedir o CPF ou telefone pelo menos nas vendas por WhatsApp e entrega.`}
         />
 
         <Item
-          n={8}
+          n={9}
           titulo="Forma de pagamento não registrada"
           resumo="No backup, nenhuma venda tem a forma de pagamento gravada (dinheiro, Pix, cartão) e o caixa do Gdoor está vazio. Sem isso não dá para conferir o caixa nem calcular a taxa das maquininhas."
         />

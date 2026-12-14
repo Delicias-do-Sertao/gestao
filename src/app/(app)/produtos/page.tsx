@@ -286,7 +286,7 @@ export default async function CurvaABC({ searchParams }: PageProps<"/produtos">)
 
         <p className="text-[15px] text-[#7A5A3A]">
           {produtos(itens.length)} vendidos em {ano}, somando {reais(atual.total)}. Mesma regra do faturamento. Classe calculada pelo faturamento de {ano}.
-          Margem = 1 − custo cadastrado no Gdoor ÷ venda; produto sem custo cadastrado fica sem margem.
+          Margem = 1 − custo cadastrado no Gdoor ÷ venda; produto sem custo cadastrado fica sem margem. Produtos que venderam menos de R$ 50 no total e pararam há mais de 180 dias ficam fora (lista na Saúde dos dados).
           {parcial && ` ${ano} vai só até ${dataBr(backup!)}, então a variação contra ${ant} (ano inteiro) sai um pouco para baixo.`}
         </p>
       </div>
