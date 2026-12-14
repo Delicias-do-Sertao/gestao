@@ -32,6 +32,8 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: faturamento mensal (
 
 Na tabela `VENDAS` do Gdoor: `SAIDA = 'X'`, `MODELO IN ('65', 'PV')` (NFC-e + pré-venda), `PROCESSADA = 1`, não cancelada e não denegada, somando `VALOR_TOT_NOTA` por `DATA_EMISSAO`. **A pré-venda que virou NFC-e fica de fora** (ligação em `PREVENDA_VENDA`: `ID_PREVENDA` → `ID_VENDA`), senão a mesma venda conta duas vezes; pré-venda concluída sem nota conta uma vez. Ficam de fora as NF-e 55 "Operação também registrada em NFC-e" (duplicariam a NFC-e), notas de entrada e devoluções. Ticket médio = faturamento ÷ vendas.
 
+**Por que a exclusão da pré-venda existe (corrigido em 12/2026):** a primeira versão somava NFC-e e pré-venda sem olhar a ligação, e o faturamento saiu inflado em cerca de um quarto. No Gdoor, a pré-venda passada no caixa gera uma NFC-e com o mesmo valor, mas a pré-venda continua `PROCESSADA = 1`; a coluna que liga as duas não fica em `VENDAS`, e sim na tabela `PREVENDA_VENDA` (1 para 1). A tabela `PREVENDA` existe mas fica vazia; não use. Ao mexer na regra, confira: (1) nenhuma NFC-e válida tem duas pré-vendas ligadas; (2) o total de pré-vendas excluídas bate com a soma das NFC-e ligadas a elas; (3) compare o total por ano antes e depois. Os números da loja ficam fora daqui (repositório público).
+
 ## Atualizar os dados (backup novo da loja)
 
 Passo a passo completo na skill `atualizar-faturamento-gdoor` (`.claude/skills/`). Resumo:
@@ -41,7 +43,7 @@ Passo a passo completo na skill `atualizar-faturamento-gdoor` (`.claude/skills/`
 3. Abra o Docker Desktop e suba o Firebird: `docker start fb-loja` (Firebird 5, porta 3050, SYSDBA/masterkey; o container lê essa pasta).
 4. Gere a carga, refazendo o faturamento a partir do mês do último dado já carregado (as tabelas de detalhe vêm inteiras):
    `bash scripts/gdoor/gerar-carga.sh 2026-10-01 > carga.sql`
-5. Cole `carga.sql` no SQL Editor do Supabase e rode (~500 KB). A consulta do fim mostra quantas linhas cada tabela recebeu.
+5. Cole `carga.sql` no SQL Editor do Supabase e rode (~500 KB; passe pela área de transferência, veja a skill). A consulta do fim mostra quantas linhas cada tabela recebeu.
 6. Abra `/financas`, `/horarios`, `/produtos` e `/saude` e confira. Não precisa publicar nada: o painel lê direto do banco.
 
 Não commite os `carga.sql` gerados (são dados do caixa da loja).

@@ -45,7 +45,7 @@ O script imprime no stderr quantos dias e o intervalo, e quantas linhas de horá
 - Mostre o resumo e peça confirmação antes de rodar: a carga apaga e recarrega os dias a partir da DATA_INICIAL.
 - Cole o `carga.sql` e rode. O Supabase pede confirmação por ser uma consulta destrutiva.
 - A consulta do fim lista quantas linhas cada tabela recebeu: compare com o stderr do passo 4.
-- O arquivo passa de 500 KB. Colar no editor pela ferramenta de JavaScript é inviável: sirva o arquivo num servidor local (ex.: `node` com CORS em `127.0.0.1`), busque com `fetch` de dentro da página do SQL Editor e jogue no editor com `monaco.editor.getModels()[0].setValue(sql)`.
+- O arquivo passa de 500 KB. Não dá para digitar nem buscar com `fetch` de um servidor local (o CSP do Supabase bloqueia). Funciona pela área de transferência: `Get-Content -Raw -Encoding UTF8 carga.sql | Set-Clipboard` no PowerShell, clique no editor, Ctrl+A, Ctrl+V, Ctrl+Enter e confirme "Run query". Depois apague o editor (a carga fica salva na consulta se não apagar).
 
 ## 6. Conferir no painel
 
