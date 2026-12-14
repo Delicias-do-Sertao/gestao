@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { escolherAno } from "@/lib/formato";
 import { lerTudo } from "@/lib/paginar";
 import { SeletorAnoSelect } from "@/components/seletor-ano";
-import { COR_CLASSE, GraficoABC, ListaProdutos, Selo, pct, reais, sinal, varia, type Item } from "./abc";
+import { GraficoABC, ListaProdutos, Selo } from "./abc";
+import { COR_CLASSE, pct, reais, sinal, varia, type Item } from "./comum";
 
 export const metadata: Metadata = { title: "Curva ABC dos produtos" };
 
