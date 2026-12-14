@@ -41,6 +41,9 @@ O script imprime no stderr quantos dias e o intervalo, quantos dias de custo das
 
 ## 5. Carregar no Supabase
 
+- **Preferido: conector do Supabase (MCP `execute_sql` / `apply_migration`, projeto `yneblchzcfeaacftrihm`).** O dono autorizou rodar sem pedir confirmação. O arquivo inteiro é grande demais para mandar de uma vez: extraia só as linhas que mudam em formato compacto (`(data,valor,vendas)`) e rode `begin; delete …; insert … select from (values …); commit;` por tabela. Confira contagem e soma contra o stderr do script.
+- Sem o conector, use o SQL Editor pelo navegador, como abaixo.
+
 - O SQL Editor fica em https://supabase.com/dashboard/project/yneblchzcfeaacftrihm/sql/new. O usuário precisa estar logado (não digite senha por ele).
 - Mostre o resumo e peça confirmação antes de rodar: a carga apaga e recarrega os dias a partir da DATA_INICIAL.
 - Cole o `carga.sql` e rode. O Supabase pede confirmação por ser uma consulta destrutiva.
