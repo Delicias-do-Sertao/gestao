@@ -1,47 +1,58 @@
 "use client";
 
 import { useState } from "react";
-import { reaisCentavos } from "@/lib/financas";
-import { DIAS_CURTOS, DIAS_SEMANA } from "@/lib/formato";
 
+/** Uma célula: faturamento e vendas médios naquela hora, num dia com venda daquele dia da semana. */
 export type Celula = { dia: number; hora: number; media: number; vendas: number };
 
-// Escala sequencial de um tom só (cinza claro → preto), no estilo preto e branco do painel.
-const TONS = ["#f2f2f2", "#d9d9d9", "#b3b3b3", "#808080", "#4d4d4d", "#111111"];
-const ORDEM = [1, 2, 3, 4, 5, 6, 0]; // segunda a domingo
-
-/** "R$ 1,2 mil" ou "R$ 850": cabe na célula. */
-function curto(n: number): string {
-  if (n < 0.5) return "—";
-  if (n >= 1000) return (n / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil";
-  return Math.round(n).toLocaleString("pt-BR");
+// Rampa do design: do creme ao marrom. Zero fica na cor do fundo.
+const RAMPA = ["#FFF7EC", "#F7DDBE", "#EBC58F", "#FFB31E", "#B8400A", "#2A1601"];
+const LIMITES = [0.16, 0.32, 0.565, 0.77];
+function cor(v: number, max: number) {
+  if (v <= 0 || max <= 0) return { fundo: RAMPA[0], texto: "#2A1601" };
+  const t = v / max;
+  const i = 1 + LIMITES.filter((l) => t >= l).length;
+  return { fundo: RAMPA[i], texto: i >= 4 ? "#FFEED9" : "#2A1601" };
 }
 
+const NOMES = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const CURTOS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const ORDEM = [1, 2, 3, 4, 5, 6, 0];
+const reais = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const vendas = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
 export function MapaCalor({ celulas, horas }: { celulas: Celula[]; horas: number[] }) {
-  const max = Math.max(...celulas.map((c) => c.media), 1);
-  const tom = (v: number) => (v <= 0 ? 0 : Math.min(TONS.length - 1, Math.ceil((v / max) * (TONS.length - 1))));
-  const pico = celulas.reduce((a, b) => (b.media > a.media ? b : a));
-  const [sel, setSel] = useState<Celula>(pico);
+  const max = Math.max(0, ...celulas.map((c) => c.media));
+  const melhor = celulas.reduce<Celula | null>((a, c) => (!a || c.media > a.media ? c : a), null);
+  const [sel, setSel] = useState<Celula | null>(null);
+  const mostra = sel ?? melhor;
+  const achar = (d: number, h: number) => celulas.find((c) => c.dia === d && c.hora === h);
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="num min-h-12 border-l-4 border-forte pl-3 text-base" aria-live="polite">
-        <strong>
-          {DIAS_SEMANA[sel.dia]}, {sel.hora}h às {sel.hora + 1}h:
-        </strong>{" "}
-        {sel.media > 0 ? `${reaisCentavos(sel.media)} em média, cerca de ${sel.vendas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} vendas` : "sem vendas"}
-        {sel === pico ? <span className="text-apagado"> (a melhor hora da semana)</span> : null}
-      </p>
-      <div className="overflow-x-auto">
-        <table className="num w-full min-w-[720px] table-fixed border-separate border-spacing-0.5 text-[13px]">
-          <caption className="sr-only">Faturamento médio por dia da semana e hora, em reais</caption>
+    <>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 bg-[#2A1601] px-[18px] py-3.5 text-[#FFEED9]" aria-live="polite">
+        <span className="larga text-[13px] font-extrabold tracking-[0.12em] text-[#FFB31E]">
+          {sel ? "Hora escolhida" : "Melhor hora da semana"}
+        </span>
+        {mostra && (
+          <span className="num">
+            <b>
+              {NOMES[mostra.dia]}, {mostra.hora}h às {mostra.hora + 1}h:
+            </b>{" "}
+            {mostra.media > 0 ? `${reais(mostra.media)} em média, cerca de ${vendas(mostra.vendas)} vendas` : "sem vendas"}
+          </span>
+        )}
+      </div>
+
+      <div className="overflow-x-auto" onMouseLeave={() => setSel(null)}>
+        <table className="num w-full min-w-[820px] border-separate border-spacing-0 text-base">
           <thead>
             <tr>
-              <th scope="col" className="w-12 text-left font-semibold text-apagado">
+              <th scope="col" className="w-[6%]">
                 <span className="sr-only">Dia</span>
               </th>
               {horas.map((h) => (
-                <th key={h} scope="col" className="pb-1 text-center font-semibold text-apagado">
+                <th key={h} scope="col" className="larga pb-2 text-center text-[13px] font-extrabold tracking-[0.08em] text-[#6B4A2E]">
                   {h}h
                 </th>
               ))}
@@ -50,25 +61,25 @@ export function MapaCalor({ celulas, horas }: { celulas: Celula[]; horas: number
           <tbody>
             {ORDEM.map((d) => (
               <tr key={d}>
-                <th scope="row" className="pr-2 text-left font-semibold">
-                  {DIAS_CURTOS[d]}
+                <th scope="row" className="py-[3px] pr-3 text-left text-base font-extrabold">
+                  {CURTOS[d]}
                 </th>
                 {horas.map((h) => {
-                  const c = celulas.find((x) => x.dia === d && x.hora === h)!;
-                  const t = tom(c.media);
-                  const ativo = sel.dia === d && sel.hora === h;
+                  const c = achar(d, h) ?? { dia: d, hora: h, media: 0, vendas: 0 };
+                  const { fundo, texto } = cor(c.media, max);
+                  const ativo = sel?.dia === d && sel?.hora === h;
                   return (
-                    <td key={h} className="p-0">
+                    <td key={h} className="p-[3px]">
                       <button
                         type="button"
                         onMouseEnter={() => setSel(c)}
                         onFocus={() => setSel(c)}
-                        onClick={() => setSel(c)}
-                        aria-label={`${DIAS_SEMANA[d]}, ${h}h: ${c.media > 0 ? reaisCentavos(c.media) + " em média" : "sem vendas"}`}
-                        className={`flex h-10 w-full cursor-default items-center justify-center rounded-[4px] ${ativo ? "outline outline-2 outline-offset-1 outline-alerta" : ""}`}
-                        style={{ background: TONS[t], color: t >= 3 ? "#ffffff" : "#111111" }}
+                        onBlur={() => setSel(null)}
+                        aria-label={`${NOMES[d]}, ${h}h: ${c.media > 0 ? `${reais(c.media)} em média` : "sem vendas"}`}
+                        className={`flex h-12 w-full cursor-default items-center justify-center font-medium ${ativo ? "outline-[3px] outline-offset-1 outline-[#2A1601] outline-solid" : ""}`}
+                        style={{ background: fundo, color: texto }}
                       >
-                        {curto(c.media)}
+                        {c.media > 0 ? Math.round(c.media).toLocaleString("pt-BR") : ""}
                       </button>
                     </td>
                   );
@@ -78,14 +89,17 @@ export function MapaCalor({ celulas, horas }: { celulas: Celula[]; horas: number
           </tbody>
         </table>
       </div>
-      <div className="flex items-center gap-2 text-sm text-apagado" aria-hidden>
-        <span>Menos</span>
-        {TONS.map((c) => (
-          <span key={c} className="h-3 w-6 rounded-[2px] border border-linha" style={{ background: c }} />
-        ))}
-        <span>Mais</span>
-        <span className="ml-3">Valores em reais por dia (média)</span>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[15px] text-[#6B4A2E]">
+        <div className="flex items-center gap-1">
+          <span className="mr-1.5">Menos</span>
+          {RAMPA.map((c) => (
+            <span key={c} className="inline-block h-4 w-7 border border-[#EBC58F]" style={{ background: c }} />
+          ))}
+          <span className="ml-1.5">Mais</span>
+        </div>
+        <span>Valores em reais por dia (média). Passe o mouse numa hora para ver o detalhe.</span>
       </div>
-    </div>
+    </>
   );
 }

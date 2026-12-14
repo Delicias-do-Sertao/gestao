@@ -83,7 +83,7 @@ export async function exigirArea(areaParam: string): Promise<{ sessao: Sessao; a
  *  Quem só tem o dashboard financeiro é levado para lá. */
 export async function exigirEmpresa(): Promise<Sessao> {
   const s = await exigirSessao();
-  if (!s.temAreas) redirect(s.financas !== "nenhum" ? "/financas" : "/conta");
+  if (!s.temAreas) redirect(s.financas !== "nenhum" ? "/" : "/conta");
   return s;
 }
 

@@ -2,7 +2,7 @@
 
 # Gestão Delícias do Sertão
 
-Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita x Custo (`/`: receita, custo, lucro e margem do ano, gráfico e mês a mês, com o ano anterior; segue o design da marca, cores creme/laranja e letreiro Londrina Solid só nessa tela), faturamento mensal (`/financas`), dias e horários (`/horarios`), produtos com curva ABC e margem estimada (`/produtos`), custos com lançamento manual de despesas (`/custos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
+Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita x Custo (`/`: receita, custo, lucro e margem do ano, gráfico e mês a mês, com o ano anterior; segue o design da marca, cores creme/laranja e letreiro Londrina Solid), quando a loja vende (`/horarios`: média por dia, mapa dia da semana × hora e média por dia da semana contra o ano anterior, no mesmo design), produtos com curva ABC e margem estimada (`/produtos`), custos com lançamento manual de despesas (`/custos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
 
 ## Stack e deploy
 
@@ -54,6 +54,6 @@ Passo a passo completo na skill `atualizar-faturamento-gdoor` (`.claude/skills/`
 4. Gere a carga, refazendo faturamento e custo das mercadorias a partir do mês do último dado já carregado (as tabelas de detalhe vêm inteiras):
    `bash scripts/gdoor/gerar-carga.sh 2026-10-01 > carga.sql`
 5. Cole `carga.sql` no SQL Editor do Supabase e rode (~500 KB; passe pela área de transferência, veja a skill). A consulta do fim mostra quantas linhas cada tabela recebeu.
-6. Abra `/financas`, `/custos`, `/horarios`, `/produtos` e `/saude` e confira. Não precisa publicar nada: o painel lê direto do banco.
+6. Abra `/`, `/custos`, `/horarios`, `/produtos` e `/saude` e confira. Não precisa publicar nada: o painel lê direto do banco.
 
 Não commite os `carga.sql` gerados (são dados do caixa da loja).

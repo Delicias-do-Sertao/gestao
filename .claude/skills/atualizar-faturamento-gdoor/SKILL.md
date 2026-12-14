@@ -5,7 +5,7 @@ description: Atualiza o faturamento e as vendas do painel de gestão a partir de
 
 # Atualizar o faturamento a partir de um backup do Gdoor
 
-O painel lê do Supabase: `/financas` e `/custos` da tabela `public.lancamentos` (faturamento e custo das mercadorias por dia; as despesas manuais nunca são tocadas pela carga); `/horarios`, `/produtos` e `/saude` das tabelas `gdoor_*` (migration 0005), que a mesma carga recarrega inteiras. Os dados vêm do banco Firebird do Gdoor, copiado da loja. A regra do faturamento bruto está no `CLAUDE.md`; não mude sem falar com o dono.
+O painel lê do Supabase: `/` e `/custos` da tabela `public.lancamentos` (faturamento e custo das mercadorias por dia; as despesas manuais nunca são tocadas pela carga); `/horarios`, `/produtos` e `/saude` das tabelas `gdoor_*` (migration 0005), que a mesma carga recarrega inteiras. Os dados vêm do banco Firebird do Gdoor, copiado da loja. A regra do faturamento bruto está no `CLAUDE.md`; não mude sem falar com o dono.
 
 ## 1. Achar e extrair o backup
 
@@ -52,6 +52,6 @@ O script imprime no stderr quantos dias e o intervalo, quantos dias de custo das
 
 ## 6. Conferir no painel
 
-- Abra https://gestao.deliciasdosertaorn.com.br/financas (o usuário precisa estar logado), e depois `/horarios`, `/produtos` e `/saude`.
+- Abra https://gestao.deliciasdosertaorn.com.br/ (o usuário precisa estar logado), e depois `/horarios`, `/produtos` e `/saude`.
 - O topo deve dizer "Dados até <último dia do backup>". O último mês aparece como "incompleto" se o backup não chegou ao fim do mês.
 - Não precisa publicar código: o painel lê direto do banco.

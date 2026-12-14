@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", rotulo: "Receita x Custo" },
-  { href: "/financas", rotulo: "Faturamento" },
-  { href: "/horarios", rotulo: "Dias e horários" },
+  { href: "/horarios", rotulo: "Quando a loja vende" },
   { href: "/produtos", rotulo: "Produtos" },
   { href: "/custos", rotulo: "Custos" },
   { href: "/saude", rotulo: "Saúde dos dados" },
