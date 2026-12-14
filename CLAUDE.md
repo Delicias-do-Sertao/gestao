@@ -2,7 +2,7 @@
 
 # Gestão Delícias do Sertão
 
-Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita x Custo (`/`: receita, custo, lucro e margem do ano, gráfico e mês a mês, com o ano anterior; segue o design da marca, cores creme/laranja e letreiro Londrina Solid), quando a loja vende (`/horarios`: média por dia, mapa dia da semana × hora e média por dia da semana contra o ano anterior, no mesmo design), produtos com curva ABC e margem estimada (`/produtos`), custos com lançamento manual de despesas (`/custos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
+Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita x Custo (`/`: receita, custo, lucro e margem do ano, gráfico e mês a mês, com o ano anterior; segue o design da marca, cores creme/laranja e letreiro Londrina Solid), quando a loja vende (`/horarios`: média por dia, mapa dia da semana × hora e média por dia da semana contra o ano anterior, no mesmo design), curva ABC dos produtos (`/produtos`: classes A/B/C, os 10 que mais vendem, produtos que podem sair e lista completa contra o ano anterior, no mesmo design), custos com lançamento manual de despesas (`/custos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
 
 ## Stack e deploy
 

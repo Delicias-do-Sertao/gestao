@@ -1,261 +1,294 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { exigirFinancas } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { dataBr, escolherAno, inteiro, porcento, reais } from "@/lib/formato";
-import { Cabecalho, Numero, Quadros, SeletorAno } from "@/components/quadro";
+import { escolherAno } from "@/lib/formato";
 import { lerTudo } from "@/lib/paginar";
+import { SeletorAnoSelect } from "@/components/seletor-ano";
+import { COR_CLASSE, GraficoABC, ListaProdutos, Selo, pct, reais, sinal, varia, type Item } from "./abc";
 
-export const metadata: Metadata = { title: "Produtos" };
+export const metadata: Metadata = { title: "Curva ABC dos produtos" };
 
-type Produto = { codigo: string; descricao: string; grupo: string | null; und: string | null; qtd: number; valor: number; custo: number; vendas: number };
-type ComClasse = Produto & { pos: number; acumulado: number; classe: "A" | "B" | "C" };
+type Linha = { ano: number; codigo: string; descricao: string; valor: number; custo: number };
 
-const SEM_GRUPO = "Sem grupo";
-const LIMITE = 50;
+// "Pode sair": classe C que caiu 15% ou mais contra o ano anterior, ou com margem abaixo de 20%.
+const QUEDA = -0.15;
+const MARGEM_BAIXA = 0.2;
+const CARTOES = 6;
 
-/** Margem bruta estimada: só conta o que tem custo cadastrado (custo zero daria 100% falso). */
-function margem(itens: Produto[]): { pct: number | null; cobertura: number } {
-  const comCusto = itens.filter((p) => p.custo > 0);
-  const valor = comCusto.reduce((s, p) => s + p.valor, 0);
-  const custo = comCusto.reduce((s, p) => s + p.custo, 0);
-  const total = itens.reduce((s, p) => s + p.valor, 0);
-  return { pct: valor ? 1 - custo / valor : null, cobertura: total ? valor / total : 0 };
+/** Classifica um ano: ordena por faturamento, A até 80% acumulado, B até 95%, C o resto. */
+function classificar(linhas: Linha[]) {
+  const ord = linhas.filter((l) => l.valor > 0).sort((a, b) => b.valor - a.valor || a.codigo.localeCompare(b.codigo));
+  const total = ord.reduce((s, l) => s + l.valor, 0);
+  let soma = 0;
+  return {
+    total,
+    itens: ord.map((l, i) => {
+      const antes = soma / total;
+      soma += l.valor;
+      return { ...l, pos: i + 1, acum: soma / total, classe: (antes < 0.8 ? "A" : antes < 0.95 ? "B" : "C") as Item["classe"] };
+    }),
+  };
 }
-const fmtMargem = (m: number | null) => (m === null ? "—" : (m * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%");
 
-export default async function ProdutosPage({ searchParams }: PageProps<"/produtos">) {
+export default async function CurvaABC({ searchParams }: PageProps<"/produtos">) {
   await exigirFinancas();
   const supabase = await createClient();
-  const sp = await searchParams;
-
-  const [{ data: anosRaw }, { data: carga }] = await Promise.all([
-    supabase.from("gdoor_produtos_ano").select("ano").order("ano", { ascending: false }).limit(1),
+  const [anosRaw, { data: carga }] = await Promise.all([
+    lerTudo((de, ate) => supabase.from("gdoor_produtos_ano").select("ano").order("ano").range(de, ate)),
     supabase.from("gdoor_cargas").select("backup_ate").limit(1).maybeSingle(),
   ]);
-  // Anos com dados: do primeiro ano do faturamento ao mais recente.
-  const ultimoAno = anosRaw?.[0]?.ano as number | undefined;
-  const { data: primeiro } = await supabase.from("gdoor_produtos_ano").select("ano").order("ano").limit(1);
-  const anos = ultimoAno && primeiro?.[0] ? Array.from({ length: ultimoAno - primeiro[0].ano + 1 }, (_, i) => primeiro[0].ano + i) : [];
-  const ano = escolherAno(anos, sp.ano);
+  const anos = [...new Set(anosRaw.map((l) => l.ano as number))];
+  const ano = escolherAno(anos, (await searchParams).ano);
+  const ant = ano - 1;
 
   const data = await lerTudo((de, ate) =>
-    supabase
-      .from("gdoor_produtos_ano")
-      .select("codigo, descricao, grupo, und, qtd, valor, custo, vendas")
-      .eq("ano", ano)
-      .order("valor", { ascending: false })
-      .order("codigo")
-      .range(de, ate),
+    supabase.from("gdoor_produtos_ano").select("ano, codigo, descricao, valor, custo").in("ano", [ano, ant]).order("ano").order("codigo").range(de, ate),
   );
-  const produtos: Produto[] = data.map((p) => ({ ...p, qtd: Number(p.qtd), valor: Number(p.valor), custo: Number(p.custo) }));
+  const linhas: Linha[] = data.map((l) => ({ ...l, valor: Number(l.valor), custo: Number(l.custo) }));
 
-  if (!produtos.length) {
+  const titulo = (
+    <h1 className="font-letreiro text-[44px] uppercase leading-[0.95] sm:text-[64px]">
+      <span className="inline-block bg-[#FFB31E] px-4 py-1.5">Curva ABC</span>
+      <br />
+      <span className="inline-block bg-[#B8400A] px-4 py-1.5 text-[#FFEED9]">dos produtos</span>
+    </h1>
+  );
+
+  const atual = classificar(linhas.filter((l) => l.ano === ano));
+  if (!atual.itens.length) {
     return (
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pb-16 pt-8">
-        <Cabecalho sobre="O que a loja vende" titulo="Produtos" />
-        <p className="border border-forte px-5 py-12 text-center text-lg">
-          Ainda não há dados de produtos. Rode a carga do Gdoor (veja o CLAUDE.md do projeto).
-        </p>
+      <div className="flex-1 bg-[#FFEED9] text-[#2A1601]">
+        <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-5 pb-[72px] pt-10">
+          {titulo}
+          <p className="border-[3px] border-[#2A1601] bg-[#FFF7EC] p-6 text-lg">Ainda não há dados de produtos. Rode a carga do Gdoor.</p>
+        </div>
       </div>
     );
   }
 
-  // Curva ABC: A = produtos que somam os primeiros 80% do faturamento, B = até 95%, C = o resto.
-  const total = produtos.reduce((s, p) => s + p.valor, 0);
-  const somas = produtos.reduce<number[]>((l, p) => [...l, (l.at(-1) ?? 0) + p.valor], []);
-  const abc: ComClasse[] = produtos.map((p, i) => {
-    const antes = (somas[i] - p.valor) / total;
-    return { ...p, pos: i + 1, acumulado: somas[i] / total, classe: antes < 0.8 ? "A" : antes < 0.95 ? "B" : "C" };
+  const anterior = new Map(classificar(linhas.filter((l) => l.ano === ant)).itens.map((l) => [l.codigo, l]));
+  const temAnterior = anterior.size > 0;
+
+  const itens: Item[] = atual.itens.map((l) => {
+    const a = anterior.get(l.codigo);
+    const margem = l.custo > 0 ? 1 - l.custo / l.valor : null;
+    const v = varia(l.valor, a?.valor ?? null);
+    const share = l.valor / atual.total;
+    const motivos: string[] = [];
+    if (l.classe === "C") {
+      if (v !== null && v <= QUEDA) motivos.push(`Vendas caíram ${pct(-v, 0)} vs ${ant}`);
+      if (margem !== null && margem < MARGEM_BAIXA) motivos.push(`Margem baixa: ${pct(margem, 0)}`);
+    }
+    return {
+      pos: l.pos,
+      nome: l.descricao,
+      classe: l.classe,
+      valor: l.valor,
+      ant: a?.valor ?? null,
+      posAnt: a?.pos ?? null,
+      share,
+      acum: l.acum,
+      margem,
+      sair: motivos.length > 0,
+      motivos: motivos.length ? [`Só ${pct(share, share < 0.001 ? 2 : 1)} do faturamento`, ...motivos] : [],
+    };
   });
+
   const classes = (["A", "B", "C"] as const).map((c) => {
-    const itens = abc.filter((p) => p.classe === c);
-    return { c, n: itens.length, valor: itens.reduce((s, p) => s + p.valor, 0) };
+    const l = itens.filter((p) => p.classe === c);
+    return { c, n: l.length, share: l.reduce((s, p) => s + p.share, 0) };
   });
+  const sair = itens.filter((p) => p.sair);
+  const valorSair = sair.reduce((s, p) => s + p.valor, 0);
+  // Cartões: primeiro os que têm os dois motivos, depois a maior queda.
+  const cartoes = [...sair]
+    .sort((a, b) => b.motivos.length - a.motivos.length || (varia(a.valor, a.ant) ?? 0) - (varia(b.valor, b.ant) ?? 0))
+    .slice(0, CARTOES);
+  const top = itens.slice(0, 10);
+  const backup = carga?.backup_ate ? String(carga.backup_ate) : null;
+  const parcial = backup && backup.startsWith(String(ano)) && !backup.endsWith("12-31");
+  const dataBr = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
+  const produtos = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "produto" : "produtos"}`;
 
-  // Grupos
-  const grupos = new Map<string, Produto[]>();
-  for (const p of produtos) {
-    const g = p.grupo ?? SEM_GRUPO;
-    grupos.set(g, [...(grupos.get(g) ?? []), p]);
-  }
-  const listaGrupos = [...grupos.entries()]
-    .map(([nome, itens]) => ({ nome, n: itens.length, valor: itens.reduce((s, p) => s + p.valor, 0), ...margem(itens) }))
-    .sort((a, b) => b.valor - a.valor);
-  const maxGrupo = listaGrupos[0]?.valor ?? 1;
-
-  const geral = margem(produtos);
-  const abaixoDoCusto = produtos.filter((p) => p.custo > p.valor && p.valor > 0);
-  const perdaAbaixo = abaixoDoCusto.reduce((s, p) => s + (p.custo - p.valor), 0);
-
-  // Filtros da lista de produtos
-  const filtroGrupo = typeof sp.grupo === "string" && grupos.has(sp.grupo) ? sp.grupo : null;
-  const filtroClasse = sp.classe === "A" || sp.classe === "B" || sp.classe === "C" ? sp.classe : null;
-  const todos = sp.todos === "1";
-  const filtrados = abc.filter((p) => (!filtroGrupo || (p.grupo ?? SEM_GRUPO) === filtroGrupo) && (!filtroClasse || p.classe === filtroClasse));
-  const mostrados = todos ? filtrados : filtrados.slice(0, LIMITE);
-  const link = (mud: Record<string, string | null>) => {
-    const q = new URLSearchParams({ ano: String(ano) });
-    const atual: Record<string, string | null> = { grupo: filtroGrupo, classe: filtroClasse, todos: todos ? "1" : null, ...mud };
-    for (const [k, v] of Object.entries(atual)) if (v) q.set(k, v);
-    return `/produtos?${q.toString()}#lista`;
-  };
-  const backupAte = carga?.backup_ate ? String(carga.backup_ate) : null;
-  const anoParcial = backupAte && Number(backupAte.slice(0, 4)) === ano ? `até ${dataBr(backupAte)}` : null;
+  const th = "larga bg-[#FFB31E] p-3.5 text-[13px] font-extrabold tracking-[0.1em]";
+  const td = "border-b border-[#EBC58F] px-3.5 py-3";
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pb-16 pt-8">
-      <Cabecalho sobre="O que a loja vende" titulo="Produtos">
-        <SeletorAno anos={anos} ano={ano} base="/produtos" />
-      </Cabecalho>
-      <p className="-mt-4 text-sm text-apagado">
-        Itens das vendas do Gdoor em {ano}
-        {anoParcial ? ` (${anoParcial})` : ""}. A margem é uma <strong className="font-semibold text-texto">estimativa</strong>: usa o custo
-        cadastrado no Gdoor na hora da venda, que pode estar desatualizado.
-      </p>
+    <div className="flex-1 bg-[#FFEED9] text-[#2A1601]">
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-5 pb-[72px] pt-10">
+        <div className="flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <p className="larga mb-3 text-[13px] font-medium tracking-[0.28em] text-[#6B4A2E]">
+              Produtos · Jan a {parcial ? dataBr(backup!) : "Dez"} {ano}
+              {temAnterior ? ` vs ${ant}` : ""}
+            </p>
+            {titulo}
+            <p className="mt-4 max-w-[760px] text-xl">
+              Classe A são os poucos produtos que fazem 80% do faturamento. B, os próximos 15%. C, o resto: muitos itens que vendem pouco.
+            </p>
+          </div>
+          <SeletorAnoSelect anos={anos} ano={ano} base="/produtos" />
+        </div>
 
-      <Quadros rotulo="Resumo dos produtos">
-        <Numero rotulo="Produtos vendidos" valor={inteiro(produtos.length)} nota={`${reais(total)} no ano`} />
-        <Numero
-          rotulo="Curva A"
-          valor={`${classes[0].n} produtos`}
-          nota={`Fazem ${porcento(classes[0].valor, total, 0)} do faturamento`}
-        />
-        <Numero rotulo="Margem estimada" valor={fmtMargem(geral.pct)} nota={`Custo cadastrado em ${porcento(geral.cobertura, 1, 0)} das vendas`} />
-        <Numero
-          rotulo="Abaixo do custo"
-          valor={`${abaixoDoCusto.length} produtos`}
-          nota={abaixoDoCusto.length ? `Venda ${reais(perdaAbaixo)} menor que o custo` : "Nenhum no ano"}
-          cor={abaixoDoCusto.length ? "text-alerta" : ""}
-        />
-      </Quadros>
+        <section aria-label="Resumo das classes" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {classes.map(({ c, n, share }) => (
+            <div key={c} className="flex min-w-0 flex-col gap-1 px-[22px] py-5" style={{ background: COR_CLASSE[c].bg, color: COR_CLASSE[c].fg }}>
+              <p className="larga text-[13px] font-extrabold tracking-[0.12em]">Classe {c}</p>
+              <p className="num font-letreiro text-5xl leading-none">{produtos(n)}</p>
+              <p className="text-base">{pct(share, 0)} do faturamento</p>
+            </div>
+          ))}
+          <div className="flex min-w-0 flex-col gap-1 border-[3px] border-[#C62828] bg-[#FFF7EC] px-[19px] py-[17px]">
+            <p className="larga text-[13px] font-extrabold tracking-[0.12em] text-[#C62828]">Podem sair</p>
+            <p className="num font-letreiro text-5xl leading-none">{produtos(sair.length)}</p>
+            <p className="text-base">somam {reais(valorSair)} no ano</p>
+          </div>
+        </section>
 
-      <section aria-labelledby="t-grupos" className="flex flex-col gap-3">
-        <h2 id="t-grupos" className="text-xl font-extrabold">Por grupo</h2>
-        <p className="-mt-1 text-sm text-apagado">Grupo do cadastro do Gdoor. Clique num grupo para ver os produtos dele.</p>
-        <div className="overflow-x-auto border-t border-forte">
-          <table className="num w-full min-w-[720px] border-collapse text-base">
-            <thead>
-              <tr className="larga text-left text-xs tracking-[0.14em] text-apagado">
-                <th scope="col" className="border-b border-forte py-3 pr-3 font-semibold">Grupo</th>
-                <th scope="col" className="w-[38%] border-b border-forte p-3 font-semibold">Faturamento</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">% do ano</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Produtos</th>
-                <th scope="col" className="border-b border-forte py-3 pl-3 text-right font-semibold">Margem est.</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listaGrupos.map((g) => (
-                <tr key={g.nome} className={filtroGrupo === g.nome ? "bg-placa-2" : ""}>
-                  <th scope="row" className="border-b border-linha py-2.5 pr-3 text-left font-semibold">
-                    <Link href={link({ grupo: g.nome, todos: null })} className="underline-offset-4 hover:underline">
-                      {g.nome === SEM_GRUPO ? <span className="text-alerta">{g.nome}</span> : g.nome}
-                    </Link>
-                  </th>
-                  <td className="border-b border-linha p-2.5">
-                    <div className="flex items-center gap-3">
-                      <span className="w-28 shrink-0 text-right font-bold">{reais(g.valor)}</span>
-                      <span className="h-3 flex-1" aria-hidden>
-                        <span className="block h-full rounded-r-[4px] bg-forte" style={{ width: `${(g.valor / maxGrupo) * 100}%` }} />
-                      </span>
-                    </div>
-                  </td>
-                  <td className="border-b border-linha p-2.5 text-right">{porcento(g.valor, total)}</td>
-                  <td className="border-b border-linha p-2.5 text-right">{inteiro(g.n)}</td>
-                  <td className="border-b border-linha py-2.5 pl-3 text-right" title={g.cobertura < 0.9 ? `Só ${porcento(g.cobertura, 1, 0)} das vendas do grupo têm custo` : undefined}>
-                    {fmtMargem(g.pct)}
-                    {g.cobertura < 0.9 && g.pct !== null ? <span className="text-apagado">*</span> : null}
-                  </td>
-                </tr>
+        <section aria-labelledby="grafico" className="flex flex-col gap-4 border-[3px] border-[#2A1601] bg-[#FFF7EC] p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="grafico" className="font-letreiro text-[32px] uppercase leading-none sm:text-[36px]">
+              Faturamento por produto
+            </h2>
+            <div className="flex flex-wrap gap-x-[18px] gap-y-2 text-base">
+              {(["A", "B", "C"] as const).map((c) => (
+                <span key={c} className="flex items-center gap-2">
+                  <span className="inline-block size-4" style={{ background: COR_CLASSE[c].bg }} />
+                  {c}
+                </span>
               ))}
-            </tbody>
-          </table>
-        </div>
-        {listaGrupos.some((g) => g.cobertura < 0.9 && g.pct !== null) && (
-          <p className="text-sm text-apagado">* Menos de 90% das vendas do grupo têm custo cadastrado: a margem é menos confiável.</p>
-        )}
-      </section>
+              <span className="flex items-center gap-2">
+                <span className="inline-block h-[3px] w-6 bg-[#2A1601]" />% acumulado
+              </span>
+              {temAnterior && (
+                <span className="flex items-center gap-2 text-[#6B4A2E]">
+                  <span className="inline-block size-4 bg-[#2A1601] opacity-15" />
+                  {ant} ao fundo
+                </span>
+              )}
+            </div>
+          </div>
+          <GraficoABC itens={itens} ano={ano} temAnterior={temAnterior} />
+          <p className="text-[15px] text-[#7A5A3A]">
+            Cada barra é um produto, do que mais fatura (1º) ao que menos fatura ({itens.length.toLocaleString("pt-BR")}º). A numeração é a mesma da lista
+            completa abaixo. As linhas tracejadas marcam 80% e 95% do faturamento.
+          </p>
+        </section>
 
-      <section aria-labelledby="t-lista" id="lista" className="flex scroll-mt-4 flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="t-lista" className="text-xl font-extrabold">
-            Produtos{filtroGrupo ? ` · ${filtroGrupo}` : ""}
-            {filtroClasse ? ` · curva ${filtroClasse}` : ""}
+        <section aria-labelledby="top10" className="flex flex-col gap-4">
+          <h2 id="top10" className="font-letreiro text-[32px] uppercase leading-none sm:text-[36px]">
+            Os 10 que mais vendem
           </h2>
-          <nav aria-label="Curva ABC" className="flex border border-forte">
-            {([null, "A", "B", "C"] as const).map((c) => (
-              <Link
-                key={c ?? "todas"}
-                href={link({ classe: c, todos: null })}
-                aria-current={filtroClasse === c ? "page" : undefined}
-                className={`flex min-h-11 items-center px-4 font-bold ${filtroClasse === c ? "bg-forte text-white" : "bg-white hover:bg-placa-2"}`}
-              >
-                {c ? `Curva ${c}` : "Todas"}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <p className="-mt-1 text-sm text-apagado">
-          Curva A: {classes[0].n} produtos, {porcento(classes[0].valor, total, 0)} do faturamento. B: {classes[1].n}, {porcento(classes[1].valor, total, 0)}. C:{" "}
-          {classes[2].n}, {porcento(classes[2].valor, total, 0)}. A curva A é o que não pode faltar na prateleira.
-          {filtroGrupo ? (
-            <>
-              {" "}
-              <Link href={link({ grupo: null, todos: null })} className="font-semibold text-texto underline underline-offset-4">
-                Tirar o filtro de grupo
-              </Link>
-            </>
-          ) : null}
-        </p>
-        <div className="overflow-x-auto border-t border-forte">
-          <table className="num w-full min-w-[900px] border-collapse text-base">
-            <thead>
-              <tr className="larga text-left text-xs tracking-[0.14em] text-apagado">
-                <th scope="col" className="border-b border-forte py-3 pr-3 text-right font-semibold">#</th>
-                <th scope="col" className="border-b border-forte p-3 font-semibold">Produto</th>
-                <th scope="col" className="border-b border-forte p-3 font-semibold">Curva</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Faturamento</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Acumulado</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Quantidade</th>
-                <th scope="col" className="border-b border-forte py-3 pl-3 text-right font-semibold">Margem est.</th>
-              </tr>
-            </thead>
-            <tbody>
-              {mostrados.map((p) => {
-                const m = p.custo > 0 ? 1 - p.custo / p.valor : null;
+          <div className="overflow-x-auto border-[3px] border-[#2A1601] bg-[#FFF7EC]">
+            <table className="num w-full min-w-[860px] border-separate border-spacing-0 text-[17px]">
+              <thead>
+                <tr>
+                  <th scope="col" className={`${th} w-[6%] text-left`}>#</th>
+                  <th scope="col" className={`${th} w-[34%] text-left`}>Produto</th>
+                  <th scope="col" className={`${th} w-[10%] text-left`}>Classe</th>
+                  <th scope="col" className={`${th} w-[15%] text-right`}>{ano}</th>
+                  <th scope="col" className={`${th} w-[15%] text-right`}>{ant}</th>
+                  <th scope="col" className={`${th} w-[10%] text-right`}>Variação</th>
+                  <th scope="col" className={`${th} w-[10%] text-right`}>Posição</th>
+                </tr>
+              </thead>
+              <tbody>
+                {top.map((p, i) => {
+                  const v = varia(p.valor, p.ant);
+                  const b = i === top.length - 1 ? "border-b-0" : "";
+                  const mudou = p.posAnt === null ? null : p.posAnt - p.pos;
+                  return (
+                    <tr key={p.pos}>
+                      <td className={`${td} ${b} font-extrabold text-[#B8400A]`}>{p.pos}</td>
+                      <th scope="row" className={`${td} ${b} text-left font-extrabold`}>
+                        {p.nome}
+                      </th>
+                      <td className={`${td} ${b}`}>
+                        <Selo classe={p.classe} />
+                      </td>
+                      <td className={`${td} ${b} text-right font-extrabold`}>{reais(p.valor)}</td>
+                      <td className={`${td} ${b} text-right text-[#6B4A2E]`}>{p.ant ? reais(p.ant) : "—"}</td>
+                      <td className={`${td} ${b} text-right font-extrabold ${v === null ? "" : v >= 0 ? "text-[#08703F]" : "text-[#C62828]"}`}>
+                        {v === null ? "—" : sinal(v)}
+                      </td>
+                      <td className={`${td} ${b} whitespace-nowrap text-right`}>
+                        {mudou === null ? (
+                          <span className="text-[#7A5A3A]">{temAnterior ? "novo" : "—"}</span>
+                        ) : (
+                          <>
+                            <span className={mudou > 0 ? "text-[#08703F]" : mudou < 0 ? "text-[#C62828]" : "text-[#7A5A3A]"} aria-hidden>
+                              {mudou > 0 ? "▲" : mudou < 0 ? "▼" : "="}
+                            </span>{" "}
+                            <span className="text-[15px] text-[#7A5A3A]">era {p.posAnt}º</span>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {sair.length > 0 && (
+          <section aria-labelledby="sair" className="flex flex-col gap-5 bg-[#2A1601] px-6 py-7 text-[#FFEED9]">
+            <div className="flex flex-col gap-2">
+              <p className="larga text-[13px] font-medium tracking-[0.28em] text-[#FFB31E]">Revisar a prateleira</p>
+              <h2 id="sair" className="font-letreiro text-[32px] uppercase leading-none sm:text-[36px]">
+                Produtos que podem sair
+              </h2>
+              <p className="max-w-[820px] text-[#F2D3AE]">
+                Entram aqui os produtos da classe C que, além de vender pouco, caíram 15% ou mais em relação a {ant} ou têm margem abaixo de 20%. São{" "}
+                {produtos(sair.length)}; abaixo, os {Math.min(CARTOES, sair.length)} mais urgentes, e todos no filtro &quot;Podem sair&quot; da lista. Antes de
+                tirar, veja se algum puxa a venda de outro.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 text-[#2A1601] sm:grid-cols-2 lg:grid-cols-3">
+              {cartoes.map((p) => {
+                const v = varia(p.valor, p.ant);
                 return (
-                  <tr key={p.codigo}>
-                    <td className="border-b border-linha py-2.5 pr-3 text-right text-apagado">{p.pos}</td>
-                    <th scope="row" className="max-w-[360px] border-b border-linha p-2.5 text-left font-semibold">
-                      <span className="block">{p.descricao}</span>
-                      <span className="block text-sm font-normal text-apagado">
-                        {p.grupo ?? SEM_GRUPO} · cód. {p.codigo}
-                      </span>
-                    </th>
-                    <td className="border-b border-linha p-2.5 font-bold">{p.classe}</td>
-                    <td className="border-b border-linha p-2.5 text-right font-bold">{reais(p.valor)}</td>
-                    <td className="border-b border-linha p-2.5 text-right text-apagado">{porcento(p.acumulado, 1)}</td>
-                    <td className="border-b border-linha p-2.5 text-right">
-                      {p.qtd.toLocaleString("pt-BR", { maximumFractionDigits: p.und === "KG" ? 1 : 0 })} {p.und?.toLowerCase() ?? ""}
-                    </td>
-                    <td className={`border-b border-linha py-2.5 pl-3 text-right font-semibold ${m !== null && m < 0 ? "text-alerta" : ""}`}>
-                      {m === null ? <span className="font-normal text-apagado">sem custo</span> : (m < 0 ? "−" : "") + fmtMargem(Math.abs(m))}
-                    </td>
-                  </tr>
+                  <article key={p.pos} className="flex min-w-0 flex-col gap-3 border-[3px] border-[#2A1601] bg-[#FFF7EC] p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="text-[19px] font-extrabold leading-tight">{p.nome}</h3>
+                      <span className="num shrink-0 bg-[#EBC58F] px-2.5 py-0.5 text-sm font-extrabold">C · {p.pos}º</span>
+                    </div>
+                    <dl className="num flex flex-wrap gap-5">
+                      <div>
+                        <dt className="text-sm text-[#6B4A2E]">{ano}</dt>
+                        <dd className="text-xl font-extrabold">{reais(p.valor)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-sm text-[#6B4A2E]">{ant}</dt>
+                        <dd className="text-xl text-[#6B4A2E]">{p.ant ? reais(p.ant) : "—"}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-sm text-[#6B4A2E]">Variação</dt>
+                        <dd className={`text-xl font-extrabold ${v === null ? "" : v >= 0 ? "text-[#08703F]" : "text-[#C62828]"}`}>{v === null ? "—" : sinal(v, 0)}</dd>
+                      </div>
+                    </dl>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {p.motivos.map((m) => (
+                        <li key={m} className="border-2 border-[#2A1601] bg-[#FFEED9] px-2.5 py-1 text-[15px]">
+                          {m}
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-        {filtrados.length > LIMITE && (
-          <p className="text-sm">
-            {todos ? `Mostrando todos os ${inteiro(filtrados.length)}.` : `Mostrando os ${LIMITE} primeiros de ${inteiro(filtrados.length)}.`}{" "}
-            <Link href={link({ todos: todos ? null : "1" })} className="font-semibold underline underline-offset-4">
-              {todos ? `Mostrar só os ${LIMITE} primeiros` : "Mostrar todos"}
-            </Link>
-          </p>
+            </div>
+          </section>
         )}
-      </section>
+
+        <ListaProdutos itens={itens} ano={ano} temAnterior={temAnterior} />
+
+        <p className="text-[15px] text-[#7A5A3A]">
+          {produtos(itens.length)} vendidos em {ano}, somando {reais(atual.total)}. Mesma regra do faturamento. Classe calculada pelo faturamento de {ano}.
+          Margem = 1 − custo cadastrado no Gdoor ÷ venda; produto sem custo cadastrado fica sem margem.
+          {parcial && ` ${ano} vai só até ${dataBr(backup!)}, então a variação contra ${ant} (ano inteiro) sai um pouco para baixo.`}
+        </p>
+      </div>
     </div>
   );
 }
