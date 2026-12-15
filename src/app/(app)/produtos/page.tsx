@@ -15,6 +15,8 @@ type Linha = { ano: number; codigo: string; descricao: string; valor: number; cu
 const QUEDA = -0.15;
 const MARGEM_BAIXA = 0.2;
 const CARTOES = 6;
+// Abaixo disso no ano o produto não aparece individualmente (gráfico, cartões e lista); entra só no total.
+const MINIMO_ANO = 50;
 
 /** Classifica um ano: ordena por faturamento, A até 80% acumulado, B até 95%, C o resto. */
 function classificar(linhas: Linha[]) {
@@ -70,7 +72,7 @@ export default async function CurvaABC({ searchParams }: PageProps<"/produtos">)
   const anterior = new Map(classificar(linhas.filter((l) => l.ano === ant)).itens.map((l) => [l.codigo, l]));
   const temAnterior = anterior.size > 0;
 
-  const itens: Item[] = atual.itens.map((l) => {
+  const todosItens: Item[] = atual.itens.map((l) => {
     const a = anterior.get(l.codigo);
     const margem = l.custo > 0 ? 1 - l.custo / l.valor : null;
     const v = varia(l.valor, a?.valor ?? null);
@@ -94,6 +96,10 @@ export default async function CurvaABC({ searchParams }: PageProps<"/produtos">)
       motivos: motivos.length ? [`Só ${pct(share, share < 0.001 ? 2 : 1)} do faturamento`, ...motivos] : [],
     };
   });
+  // A lista vem do maior para o menor, então os pequenos são o fim dela e a numeração continua seguida.
+  const itens = todosItens.filter((p) => p.valor >= MINIMO_ANO);
+  const pequenos = todosItens.length - itens.length;
+  const valorPequenos = todosItens.slice(itens.length).reduce((s, p) => s + p.valor, 0);
 
   const classes = (["A", "B", "C"] as const).map((c) => {
     const l = itens.filter((p) => p.classe === c);
@@ -285,7 +291,7 @@ export default async function CurvaABC({ searchParams }: PageProps<"/produtos">)
         <ListaProdutos itens={itens} ano={ano} temAnterior={temAnterior} />
 
         <p className="text-[15px] text-[#7A5A3A]">
-          {produtos(itens.length)} vendidos em {ano}, somando {reais(atual.total)}. Mesma regra do faturamento. Classe calculada pelo faturamento de {ano}.
+          {produtos(todosItens.length)} vendidos em {ano}, somando {reais(atual.total)}.{pequenos > 0 && ` Desses, ${produtos(pequenos)} venderam menos de ${reais(MINIMO_ANO)} no ano (${reais(valorPequenos)} somados): entram no total e nas porcentagens, mas não aparecem no gráfico nem na lista.`} Mesma regra do faturamento. Classe calculada pelo faturamento de {ano}.
           Margem = 1 − custo cadastrado no Gdoor ÷ venda; produto sem custo cadastrado fica sem margem. Produtos que venderam menos de R$ 50 no total e pararam há mais de 180 dias ficam fora (lista na Saúde dos dados).
           {parcial && ` ${ano} vai só até ${dataBr(backup!)}, então a variação contra ${ant} (ano inteiro) sai um pouco para baixo.`}
         </p>
