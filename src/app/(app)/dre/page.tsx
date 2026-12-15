@@ -170,6 +170,50 @@ export default async function DrePage({ searchParams }: PageProps<"/dre">) {
     </tr>
   );
 
+  // DRE vertical: o mês escolhido ao lado do ano, sem rolar para o lado.
+  const pedido = Number((await searchParams).mes);
+  const completos = meses.filter((i) => !inc.has(i));
+  const sel = meses.includes(pedido - 1) ? pedido - 1 : (completos.at(-1) ?? meses.at(-1)!);
+  const mesSel = porMes[sel];
+  const somaCat = (v: number[]) => meses.reduce((s, i) => s + v[i], 0);
+  const par = (v: number, base: number, cls = "") => (
+    <>
+      <td className={`${TD} whitespace-nowrap text-right ${cls} ${v < 0 ? VERMELHO : ""}`}>{reais(v)}</td>
+      <td className={`${TD} w-20 text-right text-[15px] text-[#6B4A2E]`}>{base ? pct(v / base) : "—"}</td>
+    </>
+  );
+  type Tipo = "topo" | "conta" | "resultado" | "destaque";
+  const linhaV = (rotulo: string, tipo: Tipo, f: (c: Calc) => number) => {
+    const fundo = tipo === "destaque" ? "bg-[#FFB31E]" : tipo === "resultado" ? "bg-[#F7DDBE]" : "";
+    const forte = tipo !== "conta";
+    return (
+      <tr key={rotulo} className={fundo}>
+        <th scope="row" className={`${TD} text-left ${forte ? "font-extrabold uppercase tracking-[0.04em]" : "font-bold"}`}>
+          {tipo === "conta" && <span className="mr-1.5 inline-block w-3 text-[#6B4A2E]">−</span>}
+          {(tipo === "resultado" || tipo === "destaque") && <span className="mr-1.5 inline-block w-3">=</span>}
+          {rotulo}
+        </th>
+        {par(f(mesSel), mesSel.receita, forte ? "font-extrabold" : "")}
+        {par(f(total), total.receita, `border-l-[3px] border-l-[#2A1601] ${forte ? "font-extrabold" : ""}`)}
+      </tr>
+    );
+  };
+  const detalheV = (g: Grupo) =>
+    cats_(g).length < 2
+      ? null
+      : cats_(g).map(([c, v]) => (
+          <tr key={c} className="text-[15px] text-[#6B4A2E]">
+            <th scope="row" className={`${TD} py-2 pl-10 text-left font-normal`}>
+              {c}
+            </th>
+            <td className={`${TD} whitespace-nowrap py-2 text-right`}>{reais(v[sel])}</td>
+            <td className={`${TD} py-2 text-right`}>{mesSel.receita ? pct(v[sel] / mesSel.receita) : "—"}</td>
+            <td className={`${TD} whitespace-nowrap border-l-[3px] border-l-[#2A1601] py-2 text-right`}>{reais(somaCat(v))}</td>
+            <td className={`${TD} py-2 text-right`}>{total.receita ? pct(somaCat(v) / total.receita) : "—"}</td>
+          </tr>
+        ));
+  const NOMES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
   return (
     <Pagina>
       <Titulo
@@ -208,9 +252,81 @@ export default async function DrePage({ searchParams }: PageProps<"/dre">) {
         </p>
       )}
 
-      <Painel id="dre-tabela" titulo={`DRE de ${ano}, mês a mês`}>
-        <p className="-mt-2 text-[#6B4A2E]">
-          Valores em reais. As linhas amarelas são os resultados de cada etapa. A coluna % mostra quanto cada linha pesa sobre a receita do ano.
+      <Painel id="dre" titulo={`DRE de ${NOMES[sel].toLowerCase()} e do ano`}>
+        <nav aria-label="Escolher o mês" className="flex flex-wrap gap-1.5">
+          {meses.map((i) => (
+            <Link
+              key={i}
+              href={`/dre?ano=${ano}&mes=${i + 1}#dre`}
+              aria-current={i === sel ? "true" : undefined}
+              scroll={false}
+              className={`min-h-10 min-w-14 border-2 border-[#2A1601] px-3 py-2 text-center text-[15px] font-bold ${
+                i === sel ? "bg-[#2A1601] text-[#FFEED9]" : "bg-[#FFF7EC] hover:bg-[#F7DDBE]"
+              }`}
+            >
+              {CURTOS[i]}
+              {inc.has(i) && <span className="ml-1 text-[11px] font-normal">parcial</span>}
+            </Link>
+          ))}
+        </nav>
+        <CaixaTabela>
+          <table className="num w-full min-w-[640px] border-separate border-spacing-0 text-base">
+            <thead>
+              <tr>
+                <th scope="col" className={`${TH} text-left`}>
+                  Conta
+                </th>
+                <th scope="col" colSpan={2} className={`${TH} text-right`}>
+                  {NOMES[sel]}
+                  {inc.has(sel) && " (parcial)"}
+                </th>
+                <th scope="col" colSpan={2} className={`${TH} border-l-[3px] border-l-[#2A1601] text-right`}>
+                  Ano {ano}
+                  {meses.length < 12 && ` (${meses.length} meses)`}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {linhaV("Receita bruta", "topo", (c) => c.receita)}
+              {linhaV("Impostos sobre a venda", "conta", (c) => c.imp)}
+              {linhaV("Receita líquida", "resultado", (c) => c.liquida)}
+              {linhaV("Custo das mercadorias (CMV)", "conta", (c) => c.cmv)}
+              {detalheV("mercadoria")}
+              {linhaV("Lucro bruto", "resultado", (c) => c.bruto)}
+              {linhaV("Despesas variáveis", "conta", (c) => c.varia)}
+              {detalheV("variavel")}
+              {linhaV("Margem de contribuição", "resultado", (c) => c.mc)}
+              {linhaV("Despesas fixas", "conta", (c) => c.fixo)}
+              {detalheV("fixo")}
+              {linhaV("Resultado operacional", "destaque", (c) => c.op)}
+              {linhaV("Retirada do dono", "conta", (c) => c.ret)}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" className={`${TF} text-left uppercase tracking-[0.04em] text-[#FFB31E]`}>
+                  = Fica na empresa
+                </th>
+                <td className={`${TF} whitespace-nowrap text-right ${mesSel.sobra < 0 ? "text-[#FF8A80]" : ""}`}>{reais(mesSel.sobra)}</td>
+                <td className={`${TF} text-right`}>{mesSel.receita ? pct(mesSel.sobra / mesSel.receita) : "—"}</td>
+                <td className={`${TF} whitespace-nowrap border-l-[3px] border-l-[#FFB31E] text-right ${total.sobra < 0 ? "text-[#FF8A80]" : ""}`}>{reais(total.sobra)}</td>
+                <td className={`${TF} text-right`}>{total.receita ? pct(total.sobra / total.receita) : "—"}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </CaixaTabela>
+        <p className="text-[15px] text-[#7A5A3A]">
+          A coluna % mostra quanto cada linha pesa sobre a receita do mês (ou do ano). As linhas amarelas são o resultado de cada etapa.
+        </p>
+      </Painel>
+
+      <details className="group border-[3px] border-[#2A1601] bg-[#FFF7EC]">
+        <summary className="larga flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-6 py-4 text-[15px] font-extrabold tracking-[0.08em]">
+          Ver os 12 meses lado a lado
+          <span aria-hidden className="text-xl group-open:rotate-180">▾</span>
+        </summary>
+        <div className="flex flex-col gap-4 px-6 pb-6">
+        <p className="text-[#6B4A2E]">
+          Tabela larga: role para o lado para ver todos os meses. A coluna % mostra quanto cada linha pesa sobre a receita do ano.
           {inc.size > 0 && " Mês com fundo mais claro está incompleto."}
         </p>
         <CaixaTabela>
@@ -270,7 +386,8 @@ export default async function DrePage({ searchParams }: PageProps<"/dre">) {
             </tfoot>
           </table>
         </CaixaTabela>
-      </Painel>
+        </div>
+      </details>
 
       <Painel id="cem" titulo="De cada R$ 100 vendidos">
         <div className="flex h-16 w-full overflow-hidden border-[3px] border-[#2A1601]" role="img" aria-label="Divisão da receita do ano">
