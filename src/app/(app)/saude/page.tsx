@@ -3,7 +3,7 @@ import { exigirFinancas } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { hojeNatal, reaisCentavos } from "@/lib/financas";
 import { dataBr, inteiro, porcento, reais } from "@/lib/formato";
-import { Cabecalho, Numero, Quadros } from "@/components/quadro";
+import { CaixaTabela, Cartao, Cartoes, Pagina, TD, TH, Titulo, VERMELHO } from "@/components/design";
 import { lerTudo } from "@/lib/paginar";
 
 export const metadata: Metadata = { title: "Saúde dos dados" };
@@ -53,12 +53,12 @@ export default async function SaudePage() {
 
   if (!carga) {
     return (
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pb-16 pt-8">
-        <Cabecalho sobre="Governança" titulo="Saúde dos dados" />
-        <p className="border border-forte px-5 py-12 text-center text-lg">
+      <Pagina>
+        <Titulo sobre="Governança" linha1="Saúde" linha2="dos dados" />
+        <p className="border-[3px] border-[#2A1601] bg-[#FFF7EC] p-6 text-lg">
           Ainda não há carga do Gdoor. Rode a carga (veja o CLAUDE.md do projeto).
         </p>
-      </div>
+      </Pagina>
     );
   }
 
@@ -99,26 +99,30 @@ export default async function SaudePage() {
   const semCliente = carga.vendas_total - carga.vendas_com_cliente;
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pb-16 pt-8">
-      <Cabecalho sobre="Governança" titulo="Saúde dos dados" />
-      <p className="-mt-4 text-sm text-apagado">
-        O que precisa de arrumação no Gdoor para os números do painel ficarem confiáveis. Cadastro como estava no backup de {dataBr(backupAte)}; contam só os
-        produtos ativos ({inteiro(carga.produtos_ativos)} de {inteiro(carga.produtos_total)}).
-      </p>
+    <Pagina>
+      <Titulo
+        sobre={`Governança · backup de ${dataBr(backupAte)}`}
+        linha1="Saúde"
+        linha2="dos dados"
+        texto={`O que precisa de arrumação no Gdoor para os números do painel ficarem confiáveis. Contam só os produtos ativos (${inteiro(carga.produtos_ativos)} de ${inteiro(carga.produtos_total)}).`}
+      />
 
-      <Quadros rotulo="Resumo da saúde dos dados">
-        <Numero
-          rotulo="Dados até"
-          valor={dataBr(backupAte)}
-          nota={atraso > 7 ? `${inteiro(atraso)} dias sem atualizar` : "Atualizado"}
-          cor={atraso > 31 ? "text-alerta" : ""}
-        />
-        <Numero rotulo="Estoque negativo" valor={`${inteiro(negativos.length)} produtos`} nota="Vendeu mais do que deu entrada" cor={negativos.length ? "text-alerta" : ""} />
-        <Numero rotulo="Sem grupo" valor={`${inteiro(semGrupo.length)} produtos`} nota="Ficam fora da análise por grupo" cor={semGrupo.length ? "text-alerta" : ""} />
-        <Numero rotulo="Contas a pagar" valor={reais(totalContas)} nota={`${inteiro(contas.length)} contas lançadas e nunca baixadas`} cor={contas.length ? "text-alerta" : ""} />
-      </Quadros>
+      <Cartoes rotulo="Resumo da saúde dos dados">
+        <Cartao rotulo="Dados até" valor={dataBr(backupAte)} destaque={atraso <= 7} alerta={atraso > 31} cor={atraso > 31 ? VERMELHO : ""}>
+          {atraso > 7 ? `${inteiro(atraso)} dias sem atualizar` : "Atualizado"}
+        </Cartao>
+        <Cartao rotulo="Estoque negativo" valor={`${inteiro(negativos.length)} produtos`} alerta={negativos.length > 0}>
+          Vendeu mais do que deu entrada
+        </Cartao>
+        <Cartao rotulo="Sem grupo" valor={`${inteiro(semGrupo.length)} produtos`} alerta={semGrupo.length > 0}>
+          Ficam fora da análise por grupo
+        </Cartao>
+        <Cartao rotulo="Cadastro que não conta" valor={`${inteiro(ignorados.length)} produtos`} alerta={fantasma.length > 0}>
+          {fantasma.length ? `${reais(valorFantasma)} em estoque que não gira` : "Fora do painel"}
+        </Cartao>
+      </Cartoes>
 
-      <ol className="flex flex-col gap-10">
+      <ol className="flex flex-col gap-6">
         <Item
           n={1}
           titulo={atraso > 7 ? "Atualizar o backup" : "Backup em dia"}
@@ -242,18 +246,18 @@ export default async function SaudePage() {
           resumo="No backup, nenhuma venda tem a forma de pagamento gravada (dinheiro, Pix, cartão) e o caixa do Gdoor está vazio. Sem isso não dá para conferir o caixa nem calcular a taxa das maquininhas."
         />
       </ol>
-    </div>
+    </Pagina>
   );
 }
 
 function Item({ n, titulo, resumo, children }: { n: number; titulo: string; resumo: string; children?: React.ReactNode }) {
   return (
-    <li className="flex flex-col gap-3 border-t border-forte pt-5">
-      <h2 className="text-xl font-extrabold">
-        <span className="num mr-2 text-apagado">{n}.</span>
+    <li className="flex flex-col gap-4 border-[3px] border-[#2A1601] bg-[#FFF7EC] p-5 sm:p-6">
+      <h2 className="flex items-baseline gap-3 font-letreiro text-[28px] uppercase leading-none sm:text-[32px]">
+        <span className="num inline-block shrink-0 bg-[#2A1601] px-2.5 py-1 text-[22px] text-[#FFB31E]">{n}</span>
         {titulo}
       </h2>
-      <p className="max-w-[78ch] text-base">{resumo}</p>
+      <p className="max-w-[80ch] text-[17px]">{resumo}</p>
       {children}
     </li>
   );
@@ -262,36 +266,45 @@ function Item({ n, titulo, resumo, children }: { n: number; titulo: string; resu
 /** Tabela com as primeiras linhas e o resto num "ver todos". */
 function Tabela({ cabecalho, linhas, direita = [] }: { cabecalho: string[]; linhas: string[][]; direita?: number[] }) {
   if (!linhas.length) return null;
-  const corpo = (ls: string[][]) =>
-    ls.map((l, i) => (
-      <tr key={i}>
-        {l.map((c, j) =>
-          j === 0 ? (
-            <th key={j} scope="row" className="border-b border-linha py-2 pr-3 text-left font-semibold">{c}</th>
-          ) : (
-            <td key={j} className={`border-b border-linha p-2 ${direita.includes(j) ? "text-right" : ""}`}>{c}</td>
-          ),
-        )}
-      </tr>
-    ));
   const tabela = (ls: string[][]) => (
-    <div className="overflow-x-auto border-t border-forte">
-      <table className="num w-full min-w-[600px] border-collapse text-[15px]">
+    <CaixaTabela>
+      <table className="num w-full min-w-[600px] border-separate border-spacing-0 text-base">
         <thead>
-          <tr className="larga text-left text-xs tracking-[0.14em] text-apagado">
+          <tr>
             {cabecalho.map((c, j) => (
-              <th key={c} scope="col" className={`border-b border-forte p-2 font-semibold first:pl-0 ${direita.includes(j) ? "text-right" : ""}`}>{c}</th>
+              <th key={c} scope="col" className={`${TH} ${direita.includes(j) ? "text-right" : "text-left"}`}>
+                {c}
+              </th>
             ))}
           </tr>
         </thead>
-        <tbody>{corpo(ls)}</tbody>
+        <tbody>
+          {ls.map((l, i) => {
+            const b = i === ls.length - 1 ? "border-b-0" : "";
+            return (
+              <tr key={i}>
+                {l.map((c, j) =>
+                  j === 0 ? (
+                    <th key={j} scope="row" className={`${TD} ${b} text-left font-extrabold`}>
+                      {c}
+                    </th>
+                  ) : (
+                    <td key={j} className={`${TD} ${b} ${direita.includes(j) ? "text-right" : ""}`}>
+                      {c}
+                    </td>
+                  ),
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
       </table>
-    </div>
+    </CaixaTabela>
   );
   if (linhas.length <= LIMITE) return tabela(linhas);
   return (
     <details className="group">
-      <summary className="mb-3 inline-flex min-h-11 cursor-pointer items-center border border-forte px-4 font-semibold hover:bg-placa-2">
+      <summary className="larga mb-3 inline-flex min-h-11 cursor-pointer list-none items-center bg-[#2A1601] px-4 text-[13px] font-extrabold tracking-[0.1em] text-[#FFEED9] hover:bg-[#B8400A]">
         <span className="group-open:hidden">Ver a lista ({inteiro(linhas.length)})</span>
         <span className="hidden group-open:inline">Esconder a lista</span>
       </summary>

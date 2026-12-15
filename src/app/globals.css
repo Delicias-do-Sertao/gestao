@@ -90,3 +90,23 @@ p { text-wrap: pretty; }
     @apply text-xs font-semibold uppercase tracking-[0.12em] text-apagado;
   }
 }
+
+/* Páginas no design da marca (componente Pagina em src/components/design.tsx):
+   as cores do tema viram as da marca, então formulários e utilitários seguem junto. */
+.marca {
+  --color-chao: #ffeed9;
+  --color-placa: #fff7ec;
+  --color-placa-2: #f7ddbe;
+  --color-linha: #ebc58f;
+  --color-forte: #2a1601;
+  --color-texto: #2a1601;
+  --color-apagado: #6b4a2e;
+  --color-laranja: #2a1601;
+  --color-laranja-escuro: #b8400a;
+  --color-alerta: #c62828;
+  --color-alta: #08703f;
+  accent-color: #b8400a;
+}
+.marca .campo { border: 3px solid #2a1601; border-radius: 4px; }
+.marca .botao-primario { font-stretch: 125%; text-transform: uppercase; letter-spacing: 0.1em; font-size: 14px; font-weight: 800; color: #ffeed9; }
+.marca .botao-pequeno { border-width: 2px; font-weight: 700; }

@@ -48,8 +48,8 @@ export function NovoCusto({ categorias, anos, anoInicial }: { categorias: Catego
   const lancaveis = categorias.filter((c) => !c.automatica && c.ativa);
 
   return (
-    <form action={acao} className="flex flex-col gap-5 border border-forte p-5">
-      <h2 className="text-xl font-extrabold">Adicionar custo</h2>
+    <form action={acao} className="flex flex-col gap-5 border-[3px] border-[#2A1601] bg-[#FFF7EC] p-5 sm:p-6">
+      <h2 className="font-letreiro text-[32px] uppercase leading-none sm:text-[36px]">Adicionar custo</h2>
 
       <div className="grid gap-4 md:grid-cols-[1fr_1fr]">
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
@@ -110,14 +110,14 @@ export function NovoCusto({ categorias, anos, anoInicial }: { categorias: Catego
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-sm font-semibold">Meses</legend>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex border border-forte" role="group" aria-label="Ano dos meses">
+          <div className="flex border-[3px] border-forte" role="group" aria-label="Ano dos meses">
             {anos.map((a) => (
               <button
                 key={a}
                 type="button"
                 onClick={() => setAno(a)}
                 aria-pressed={a === ano}
-                className={`num min-h-11 min-w-[72px] px-3 font-bold ${a === ano ? "bg-forte text-white" : "bg-white hover:bg-placa-2"}`}
+                className={`num min-h-11 min-w-[72px] px-3 font-bold ${a === ano ? "bg-forte text-[#FFEED9]" : "bg-[#FFEED9] hover:bg-placa-2"}`}
               >
                 {a}
               </button>
@@ -138,7 +138,7 @@ export function NovoCusto({ categorias, anos, anoInicial }: { categorias: Catego
             return (
               <label
                 key={k}
-                className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border text-sm font-semibold has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forte has-[:focus-visible]:outline-solid ${marcado ? "border-forte bg-forte text-white" : "border-[#8c8c8c] bg-white hover:bg-placa-2"}`}
+                className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border-2 text-sm font-semibold has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forte has-[:focus-visible]:outline-solid ${marcado ? "border-forte bg-[#B8400A] text-[#FFEED9]" : "border-forte bg-[#FFEED9] hover:bg-placa-2"}`}
               >
                 <input type="checkbox" checked={marcado} onChange={() => alternar(k)} className="sr-only" />
                 {MESES_CURTOS[i]}

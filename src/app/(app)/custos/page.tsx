@@ -5,7 +5,8 @@ import { hojeNatal } from "@/lib/financas";
 import { escolherAno, porcento, reais } from "@/lib/formato";
 import { lerTudo } from "@/lib/paginar";
 import { CATEGORIA_CMV, NATUREZAS, ORDEM_NATUREZAS, rotuloMesCurto, type Categoria, type Natureza } from "@/lib/custos";
-import { Cabecalho, Numero, Quadros, SeletorAno } from "@/components/quadro";
+import { CaixaTabela, Cartao, Cartoes, Pagina, Painel, TD, TF, TH, Titulo, VERMELHO } from "@/components/design";
+import { SeletorAnoSelect } from "@/components/seletor-ano";
 import { NovoCusto } from "./form";
 import { excluirCusto } from "./actions";
 
@@ -41,12 +42,12 @@ export default async function CustosPage({ searchParams }: PageProps<"/custos">)
 
   if (erroCats) {
     return (
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-5 pb-16 pt-8">
-        <Cabecalho sobre="Quanto a loja gasta" titulo="Custos" />
-        <p className="border border-forte p-5">
+      <Pagina>
+        <Titulo sobre="Quanto a loja gasta" linha1="Custos" linha2="da loja" />
+        <p className="border-[3px] border-[#2A1601] bg-[#FFF7EC] p-6 text-lg">
           As categorias de custo ainda não existem no banco. Rode a migration <code>supabase/migrations/0006_custos.sql</code> no SQL Editor do Supabase.
         </p>
-      </div>
+      </Pagina>
     );
   }
 
@@ -114,52 +115,49 @@ export default async function CustosPage({ searchParams }: PageProps<"/custos">)
 
   const anosForm = [anoAtual - 1, anoAtual, anoAtual + 1];
 
+  const totalAno = comFat.reduce((t, o) => ({ fat: t.fat + o.m.fat, merc: t.merc + o.m.merc, desp: t.desp + o.m.fixo + o.m.variavel, ret: t.ret + o.m.retirada }), { fat: 0, merc: 0, desp: 0, ret: 0 });
+
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-5 pb-16 pt-8">
-      <Cabecalho sobre="Quanto a loja gasta" titulo="Custos">
-        <SeletorAno anos={anos} ano={ano} base="/custos" />
-      </Cabecalho>
-      <p className="-mt-4 max-w-[80ch] text-sm text-apagado">
-        O custo das mercadorias vem do Gdoor: o custo cadastrado de cada item vendido × a quantidade. É uma estimativa (vale o custo que estava no
-        cadastro). As outras despesas, como aluguel e salários, são lançadas aqui.
-      </p>
+    <Pagina>
+      <Titulo
+        sobre={`Custos · ${periodo}`}
+        linha1="Quanto a"
+        linha2="loja gasta"
+        texto="O custo das mercadorias vem do Gdoor: o custo cadastrado de cada item vendido × a quantidade. As outras despesas, como aluguel e salários, são lançadas aqui."
+      >
+        <SeletorAnoSelect anos={anos} ano={ano} base="/custos" />
+      </Titulo>
 
-      <Quadros rotulo="Resumo do ano">
-        <Numero rotulo="Faturamento" valor={reais(fat)} nota={comFat.length ? periodo : "Sem faturamento no ano"} />
-        <Numero
-          rotulo="Mercadorias"
-          valor={reais(merc)}
-          nota={semMercadoria === comFat.length ? "Ainda não carregado do Gdoor" : `${porcento(merc, fat)} do faturamento`}
-        />
-        <Numero
-          rotulo="Despesas"
-          valor={reais(despesas)}
-          nota={despesas === 0 ? "Nenhuma lançada ainda" : `${porcento(despesas, fat)} do faturamento`}
-        />
-        <Numero
-          rotulo="Resultado"
-          valor={reais(resultado)}
-          nota={semDespesa > 0 ? `Faltam despesas em ${semDespesa} ${semDespesa === 1 ? "mês" : "meses"}` : "Antes da retirada do dono"}
-          cor={resultado < 0 ? "text-alerta" : ""}
-        />
-      </Quadros>
+      <Cartoes rotulo="Resumo do ano">
+        <Cartao rotulo="Faturamento" valor={reais(fat)} destaque>
+          {comFat.length ? periodo : "Sem faturamento no ano"}
+        </Cartao>
+        <Cartao rotulo="Mercadorias" valor={reais(merc)}>
+          {semMercadoria === comFat.length ? "Ainda não carregado do Gdoor" : `${porcento(merc, fat)} do faturamento`}
+        </Cartao>
+        <Cartao rotulo="Despesas" valor={reais(despesas)} alerta={despesas === 0 && comFat.length > 0}>
+          {despesas === 0 ? "Nenhuma lançada ainda" : `${porcento(despesas, fat)} do faturamento`}
+        </Cartao>
+        <Cartao rotulo="Resultado" valor={reais(resultado)} cor={resultado < 0 ? VERMELHO : ""}>
+          {semDespesa > 0 ? `Faltam despesas em ${semDespesa} ${semDespesa === 1 ? "mês" : "meses"}` : "Antes da retirada do dono"}
+        </Cartao>
+      </Cartoes>
 
-      <section aria-label="Mês a mês" className="flex flex-col gap-3">
-        <h2 className="text-xl font-extrabold">Mês a mês</h2>
-        <p className="text-sm text-apagado">
+      <Painel id="mes-a-mes" titulo="Mês a mês">
+        <p className="-mt-2 text-[#6B4A2E]">
           Resultado = faturamento − mercadorias − despesas. A retirada do dono aparece à parte. Mês sem despesa lançada mostra só a margem das mercadorias.
         </p>
-        <div className="overflow-x-auto border-t border-forte">
-          <table className="num w-full min-w-[860px] border-collapse text-base">
+        <CaixaTabela>
+          <table className="num w-full min-w-[860px] border-separate border-spacing-0 text-[17px]">
             <thead>
-              <tr className="larga text-left text-xs tracking-[0.14em] text-apagado">
-                <th scope="col" className="border-b border-forte py-3 pr-3 font-semibold">Mês</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Faturamento</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Mercadorias</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Margem</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Despesas</th>
-                <th scope="col" className="border-b border-forte p-3 text-right font-semibold">Resultado</th>
-                <th scope="col" className="border-b border-forte py-3 pl-3 text-right font-semibold">Retirada</th>
+              <tr>
+                <th scope="col" className={`${TH} text-left`}>Mês</th>
+                <th scope="col" className={`${TH} text-right`}>Faturamento</th>
+                <th scope="col" className={`${TH} text-right`}>Mercadorias</th>
+                <th scope="col" className={`${TH} text-right`}>Margem</th>
+                <th scope="col" className={`${TH} text-right`}>Despesas</th>
+                <th scope="col" className={`${TH} text-right`}>Resultado</th>
+                <th scope="col" className={`${TH} text-right`}>Retirada</th>
               </tr>
             </thead>
             <tbody>
@@ -169,86 +167,94 @@ export default async function CustosPage({ searchParams }: PageProps<"/custos">)
                 const res = m.fat - m.merc - desp;
                 const nada = !temFat && desp === 0 && m.merc === 0 && m.retirada === 0;
                 return (
-                  <tr key={i} className={nada ? "text-apagado" : ""}>
-                    <th scope="row" className="border-b border-linha py-2.5 pr-3 text-left font-semibold">
+                  <tr key={i} className={nada ? "text-[#7A5A3A]" : ""}>
+                    <th scope="row" className={`${TD} text-left font-extrabold`}>
                       {NOMES[i]}
-                      {i === incompleto && <span className="font-normal text-apagado"> (incompleto)</span>}
+                      {i === incompleto && <span className="font-normal text-[#6B4A2E]"> (incompleto)</span>}
                     </th>
-                    <td className="border-b border-linha p-2.5 text-right">{temFat ? reais(m.fat) : "—"}</td>
-                    <td className="border-b border-linha p-2.5 text-right">{m.merc ? reais(m.merc) : "—"}</td>
-                    <td className="border-b border-linha p-2.5 text-right">{temFat && m.merc ? porcento(m.fat - m.merc, m.fat) : "—"}</td>
-                    <td className={`border-b border-linha p-2.5 text-right ${desp ? "" : "text-apagado"}`}>
-                      {desp ? reais(desp) : temFat ? "não lançadas" : "—"}
-                    </td>
-                    <td className={`border-b border-linha p-2.5 text-right font-bold ${temFat && res < 0 ? "text-alerta" : ""}`}>
-                      {temFat ? reais(res) : "—"}
-                    </td>
-                    <td className="border-b border-linha py-2.5 pl-3 text-right">{m.retirada ? reais(m.retirada) : "—"}</td>
+                    <td className={`${TD} text-right`}>{temFat ? reais(m.fat) : "—"}</td>
+                    <td className={`${TD} text-right`}>{m.merc ? reais(m.merc) : "—"}</td>
+                    <td className={`${TD} text-right`}>{temFat && m.merc ? porcento(m.fat - m.merc, m.fat) : "—"}</td>
+                    <td className={`${TD} text-right ${desp ? "" : "text-[#7A5A3A]"}`}>{desp ? reais(desp) : temFat ? "não lançadas" : "—"}</td>
+                    <td className={`${TD} text-right font-extrabold ${temFat && res < 0 ? VERMELHO : ""}`}>{temFat ? reais(res) : "—"}</td>
+                    <td className={`${TD} text-right`}>{m.retirada ? reais(m.retirada) : "—"}</td>
                   </tr>
                 );
               })}
             </tbody>
+            {comFat.length > 0 && (
+              <tfoot>
+                <tr>
+                  <th scope="row" className={`${TF} larga text-left tracking-[0.08em] text-[#FFB31E]`}>Total</th>
+                  <td className={`${TF} text-right`}>{reais(totalAno.fat)}</td>
+                  <td className={`${TF} text-right`}>{reais(totalAno.merc)}</td>
+                  <td className={`${TF} text-right`}>{totalAno.merc ? porcento(totalAno.fat - totalAno.merc, totalAno.fat) : "—"}</td>
+                  <td className={`${TF} text-right`}>{totalAno.desp ? reais(totalAno.desp) : "—"}</td>
+                  <td className={`${TF} text-right`}>{reais(totalAno.fat - totalAno.merc - totalAno.desp)}</td>
+                  <td className={`${TF} text-right`}>{totalAno.ret ? reais(totalAno.ret) : "—"}</td>
+                </tr>
+              </tfoot>
+            )}
           </table>
-        </div>
-      </section>
+        </CaixaTabela>
+      </Painel>
 
-      <section aria-label="Por categoria" className="flex flex-col gap-3">
-        <h2 className="text-xl font-extrabold">Por categoria em {ano}</h2>
+      <Painel id="categorias" titulo={`Por categoria em ${ano}`}>
         {catsAno.length === 0 ? (
-          <p className="text-apagado">Nenhum custo em {ano}.</p>
+          <p className="text-[#6B4A2E]">Nenhum custo em {ano}.</p>
         ) : (
-          <div className="overflow-x-auto border-t border-forte">
-            <table className="num w-full min-w-[640px] border-collapse text-base">
+          <CaixaTabela>
+            <table className="num w-full min-w-[640px] border-separate border-spacing-0 text-[17px]">
               <thead>
-                <tr className="larga text-left text-xs tracking-[0.14em] text-apagado">
-                  <th scope="col" className="border-b border-forte py-3 pr-3 font-semibold">Categoria</th>
-                  <th scope="col" className="border-b border-forte p-3 font-semibold">Tipo</th>
-                  <th scope="col" className="border-b border-forte p-3 text-right font-semibold">No ano</th>
-                  <th scope="col" className="border-b border-forte p-3 text-right font-semibold">% do faturamento</th>
-                  <th scope="col" className="border-b border-forte py-3 pl-3 text-right font-semibold">Meses</th>
+                <tr>
+                  <th scope="col" className={`${TH} text-left`}>Categoria</th>
+                  <th scope="col" className={`${TH} text-left`}>Tipo</th>
+                  <th scope="col" className={`${TH} text-right`}>No ano</th>
+                  <th scope="col" className={`${TH} text-right`}>% do faturamento</th>
+                  <th scope="col" className={`${TH} text-right`}>Meses</th>
                 </tr>
               </thead>
               <tbody>
-                {catsAno.map((c) => (
-                  <tr key={c.nome}>
-                    <th scope="row" className="border-b border-linha py-2.5 pr-3 text-left font-semibold">
-                      {c.nome}
-                    </th>
-                    <td className="border-b border-linha p-2.5 text-apagado">{NATUREZAS[c.natureza].rotulo}</td>
-                    <td className="border-b border-linha p-2.5 text-right font-bold">{reais(c.total)}</td>
-                    <td className="border-b border-linha p-2.5 text-right">{c.natureza === "retirada" ? "—" : porcento(c.total, fatAno)}</td>
-                    <td className="border-b border-linha py-2.5 pl-3 text-right">{c.meses}</td>
-                  </tr>
-                ))}
+                {catsAno.map((c, i) => {
+                  const b = i === catsAno.length - 1 ? "border-b-0" : "";
+                  return (
+                    <tr key={c.nome}>
+                      <th scope="row" className={`${TD} ${b} text-left font-extrabold`}>{c.nome}</th>
+                      <td className={`${TD} ${b} text-[#6B4A2E]`}>{NATUREZAS[c.natureza].rotulo}</td>
+                      <td className={`${TD} ${b} text-right font-extrabold`}>{reais(c.total)}</td>
+                      <td className={`${TD} ${b} text-right`}>{c.natureza === "retirada" ? "—" : porcento(c.total, fatAno)}</td>
+                      <td className={`${TD} ${b} text-right`}>{c.meses}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          </div>
+          </CaixaTabela>
         )}
-      </section>
+      </Painel>
 
       {podeEditar && <NovoCusto categorias={categorias} anos={anosForm} anoInicial={anoAtual} />}
 
-      <section aria-label="Custos lançados" className="flex flex-col gap-3">
-        <h2 className="text-xl font-extrabold">Custos lançados à mão em {ano}</h2>
+      <Painel id="lancados" titulo={`Lançados à mão em ${ano}`}>
         {lancados.length === 0 ? (
-          <p className="text-apagado">
+          <p className="text-[#6B4A2E]">
             Nenhum ainda. {podeEditar ? "Use o formulário acima." : "Quem tem acesso de edição a Finanças pode lançar."} O custo das mercadorias
             ({CATEGORIA_CMV}) entra pela carga do Gdoor.
           </p>
         ) : (
-          <ul className="border-t border-forte">
+          <ul className="flex flex-col gap-3">
             {lancados.map((g) => {
               const primeiro = g[0];
               const total = g.reduce((s, l) => s + Number(l.valor), 0);
               const iguais = new Set(g.map((l) => Number(l.valor))).size === 1;
               return (
-                <li key={primeiro.grupo ?? primeiro.id} className="flex flex-wrap items-start justify-between gap-3 border-b border-linha py-3">
+                <li key={primeiro.grupo ?? primeiro.id} className="flex flex-wrap items-start justify-between gap-3 border-2 border-[#2A1601] bg-[#FFEED9] px-4 py-3">
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    <p className="font-semibold">
+                    <p className="font-extrabold">
                       {primeiro.categoria}
-                      {primeiro.descricao && <span className="font-normal text-apagado"> · {primeiro.descricao}</span>}
+                      {primeiro.descricao && <span className="font-normal text-[#6B4A2E]"> · {primeiro.descricao}</span>}
                     </p>
-                    <p className="num text-sm text-apagado">
+                    <p className="num text-[15px] text-[#6B4A2E]">
                       {g.map((l) => rotuloMesCurto(l.data.slice(0, 7))).join(", ")}
                       {" · "}
                       {iguais ? `${BRL.format(Number(primeiro.valor))} por mês` : "valor dividido"}
@@ -278,7 +284,7 @@ export default async function CustosPage({ searchParams }: PageProps<"/custos">)
             })}
           </ul>
         )}
-      </section>
-    </div>
+      </Painel>
+    </Pagina>
   );
 }
