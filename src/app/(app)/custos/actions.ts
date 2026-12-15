@@ -65,3 +65,57 @@ export async function excluirCusto(fd: FormData): Promise<void> {
   else if (id) await base.eq("id", id);
   revalidatePath("/custos");
 }
+
+/**
+ * Edita um lançamento manual (ou todos os meses do mesmo grupo): categoria, descrição,
+ * valor de cada mês, e permite tirar meses. Só mexe em saídas manuais.
+ */
+export async function editarCusto(_prev: EstadoCusto, fd: FormData): Promise<EstadoCusto> {
+  const s = await getSessao();
+  if (!s) return { erro: "Sessão expirada. Entre de novo." };
+  if (s.financas !== "edicao") return { erro: "Seu acesso a Finanças é só de leitura." };
+
+  const ids = [...new Set(fd.getAll("ids").map(String))].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+  const categoria = String(fd.get("categoria") ?? "").trim();
+  const descricao = String(fd.get("descricao") ?? "").trim().slice(0, 200);
+  const remover = new Set(fd.getAll("remover").map(String));
+  if (!ids.length) return { erro: "Nada para editar." };
+  if (!categoria) return { erro: "Escolha a categoria." };
+
+  const ficam = ids.filter((id) => !remover.has(id));
+  if (!ficam.length) return { erro: "Para tirar todos os meses, use Excluir." };
+  const valores = new Map<string, number>();
+  for (const id of ficam) {
+    const c = lerCentavos(String(fd.get(`valor_${id}`) ?? ""));
+    if (c === null || c <= 0) return { erro: "Todo mês precisa de um valor maior que zero (ex.: 1.250,00)." };
+    valores.set(id, c);
+  }
+
+  const supabase = await createClient();
+  const { data: cat } = await supabase.from("categorias_custo").select("nome, automatica, ativa").eq("nome", categoria).maybeSingle();
+  if (!cat || !cat.ativa) return { erro: "Categoria não cadastrada." };
+  if (cat.automatica) return { erro: "Essa categoria vem do Gdoor e não pode ser lançada à mão." };
+
+  // Confere que todas as linhas são saídas manuais (a carga do Gdoor nunca é editada por aqui).
+  const { data: atuais } = await supabase.from("lancamentos").select("id").in("id", ids).eq("tipo", "saida").eq("origem", "manual");
+  if ((atuais ?? []).length !== ids.length) return { erro: "Esse lançamento mudou ou não pode ser editado. Recarregue a página." };
+
+  for (const id of ficam) {
+    const { error } = await supabase
+      .from("lancamentos")
+      .update({ categoria, descricao, valor: valores.get(id)! / 100 })
+      .eq("id", id)
+      .eq("tipo", "saida")
+      .eq("origem", "manual");
+    if (error) return { erro: "Não foi possível salvar. Tente de novo." };
+  }
+  if (remover.size) {
+    const tirar = ids.filter((id) => remover.has(id));
+    const { error } = await supabase.from("lancamentos").delete().in("id", tirar).eq("tipo", "saida").eq("origem", "manual");
+    if (error) return { erro: "Salvou os valores, mas não conseguiu tirar os meses marcados." };
+  }
+
+  revalidatePath("/custos");
+  revalidatePath("/");
+  return { ok: remover.size ? `Salvo. ${remover.size === 1 ? "1 mês tirado" : `${remover.size} meses tirados`}.` : "Salvo." };
+}

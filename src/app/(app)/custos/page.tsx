@@ -8,6 +8,7 @@ import { CATEGORIA_CMV, NATUREZAS, ORDEM_NATUREZAS, rotuloMesCurto, type Categor
 import { CaixaTabela, Cartao, Cartoes, Pagina, Painel, TD, TF, TH, Titulo, VERMELHO } from "@/components/design";
 import { SeletorAnoSelect } from "@/components/seletor-ano";
 import { NovoCusto } from "./form";
+import { EditarCusto } from "./editar";
 import { excluirCusto } from "./actions";
 
 export const metadata: Metadata = { title: "Custos" };
@@ -262,6 +263,21 @@ export default async function CustosPage({ searchParams }: PageProps<"/custos">)
                     </p>
                   </div>
                   {podeEditar && (
+                    <div className="flex flex-wrap items-start justify-end gap-2 has-[details.editar[open]]:basis-full">
+                    <details className="editar group text-sm open:order-last open:basis-full">
+                      <summary className="botao-pequeno cursor-pointer list-none">
+                        <span className="group-open:hidden">Editar</span>
+                        <span className="hidden group-open:inline">Fechar edição</span>
+                      </summary>
+                      <div>
+                        <EditarCusto
+                          linhas={g.map((l) => ({ id: l.id, data: l.data, valor: Number(l.valor) }))}
+                          categoria={primeiro.categoria}
+                          descricao={primeiro.descricao ?? ""}
+                          categorias={categorias}
+                        />
+                      </div>
+                    </details>
                     <details className="text-sm">
                       <summary className="botao-pequeno cursor-pointer list-none">Excluir</summary>
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -278,6 +294,7 @@ export default async function CustosPage({ searchParams }: PageProps<"/custos">)
                         )}
                       </div>
                     </details>
+                    </div>
                   )}
                 </li>
               );
