@@ -2,12 +2,12 @@
 
 # Gestão Delícias do Sertão
 
-Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita x Custo (`/`: receita, custo, lucro e margem do ano, gráfico e mês a mês, com o ano anterior; segue o design da marca, cores creme/laranja e letreiro Londrina Solid), quando a loja vende (`/horarios`: média por dia, mapa dia da semana × hora e média por dia da semana contra o ano anterior, no mesmo design), curva ABC dos produtos (`/produtos`: classes A/B/C, os 10 que mais vendem, produtos que podem sair e lista completa contra o ano anterior, no mesmo design), custos com lançamento manual de despesas (`/custos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
+Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita x Custo (`/`: receita, custo, lucro e margem do ano, gráfico e mês a mês, com o ano anterior; segue o design da marca, cores creme/laranja e letreiro Londrina Solid), quando a loja vende (`/horarios`: média por dia, mapa dia da semana × hora e média por dia da semana contra o ano anterior, no mesmo design), curva ABC dos produtos (`/produtos`: classes A/B/C, os 10 que mais vendem, produtos que podem sair e lista completa contra o ano anterior, no mesmo design), DRE gerencial (`/dre`: receita bruta → impostos → CMV → variáveis → margem de contribuição → fixas → resultado → retirada, mês a mês, com ponto de equilíbrio; a categoria `Impostos` sai como dedução da receita), formas de pagamento e caixa (`/pagamentos`: peso de cada forma, taxas, simulação crédito→Pix e estimativa do que entra no caixa a cada mês), custos com lançamento manual de despesas (`/custos`), saúde dos dados (`/saude`) e troca de senha (`/conta`). Todas exigem acesso a Finanças. Contexto do negócio em `CONTEXTO.md`; instalação em `README.md`.
 
 ## Stack e deploy
 
 - Next.js 16 (App Router, `src/proxy.ts`), React 19, Tailwind v4 (cores em `src/app/globals.css`).
-- Supabase (projeto `yneblchzcfeaacftrihm`). Migrations em `supabase/migrations/0001`–`0007`, rodadas à mão no SQL Editor.
+- Supabase (projeto `yneblchzcfeaacftrihm`). Migrations em `supabase/migrations/0001`–`0008`, rodadas à mão no SQL Editor.
 - Vercel, projeto `delicias-gestao`. **Não é ligado ao Git**: push no GitHub não publica. Para publicar: `npx vercel deploy --prod` (pede `npx vercel login` uma vez).
 - Antes de publicar: `npm run build`. Os erros de `PageProps`/`LayoutProps` no `tsc` puro são tipos gerados pelo Next e somem no build.
 
@@ -27,6 +27,7 @@ Painel interno em https://gestao.deliciasdosertaorn.com.br: tela inicial Receita
   - `gdoor_pagar_abertos`: contas a pagar lançadas e nunca baixadas.
   - `gdoor_cargas`: data final do backup e contagens gerais.
   - `gdoor_produtos_ignorados` (migration 0007): cadastro que não conta. Ver abaixo.
+  - `gdoor_pagamentos_mes` (migration 0008): valor e nº de vendas por ano × mês × forma (credito/debito/pix/dinheiro/fiado/outras), do `MOV_OPERADORES` (dinheiro já sem troco). Taxas usadas na tela ficam em `src/lib/taxas.ts`.
 
 ### Produtos ignorados (cadastro que não conta)
 

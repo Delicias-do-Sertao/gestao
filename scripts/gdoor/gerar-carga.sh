@@ -133,6 +133,22 @@ FROM ESTOQUE E LEFT JOIN GRUPOS G ON G.ID = E.ID_GRUPO LEFT JOIN $VENDIDO S ON S
 WHERE $IGNORADO
 ORDER BY E.CODIGO;")"
 
+# 4c. Vendas por mês e forma de pagamento. O pagamento fica no caixa (MOV_OPERADORES); a NFC-e que veio
+# de pré-venda não tem movimento próprio e usa o da pré-venda ligada. O troco sai do dinheiro.
+FORMA="CASE WHEN E CONTAINING 'TROCO' OR E CONTAINING 'DINHEIRO' THEN 'dinheiro' WHEN E CONTAINING 'PIX' THEN 'pix'
+  WHEN E STARTING WITH 'CART' AND E CONTAINING 'BITO' THEN 'debito' WHEN E STARTING WITH 'CART' THEN 'credito'
+  WHEN E CONTAINING 'PRAZO' OR E CONTAINING 'CR' THEN 'fiado' ELSE 'outras' END"
+VALOR_MOV="IIF(UPPER(M.ESPECIE) CONTAINING 'TROCO', -ABS(M.VALOR), M.VALOR)"
+PAGAMENTOS="$(fb "SELECT '(' || A || ', ' || MS || ', ''' || TRIM(F) || ''', ' || COUNT(DISTINCT VID) || ', ' || CAST(CAST(SUM(VAL) AS NUMERIC(15,2)) AS VARCHAR(20)) || ')'
+FROM (SELECT EXTRACT(YEAR FROM D) A, EXTRACT(MONTH FROM D) MS, VID, VAL, $FORMA F FROM (
+  SELECT CAST(V.DATA_EMISSAO AS DATE) D, V.ID VID, UPPER(M.ESPECIE) E, $VALOR_MOV VAL
+  FROM VENDAS V JOIN MOV_OPERADORES M ON M.ID_VENDA = V.ID WHERE $VALIDA
+  UNION ALL
+  SELECT CAST(V.DATA_EMISSAO AS DATE), V.ID, UPPER(M.ESPECIE), $VALOR_MOV
+  FROM VENDAS V JOIN PREVENDA_VENDA PVV ON PVV.ID_VENDA = V.ID JOIN MOV_OPERADORES M ON M.ID_VENDA = PVV.ID_PREVENDA
+  WHERE $VALIDA AND NOT EXISTS (SELECT 1 FROM MOV_OPERADORES M2 WHERE M2.ID_VENDA = V.ID)))
+GROUP BY A, MS, F ORDER BY A, MS, F;")"
+
 # 5. Contas a pagar lançadas e nunca baixadas.
 PAGAR="$(fb "SELECT '(' || P.ID || ', ' || $(txt "P.NOM_FORNECEDOR") || ', ' || $(txt "P.DOCUMENTO") || ', ' || $(dat "P.EMISSAO") || ', '
        || $(dat "P.VENCIMENTO") || ', ' || CAST(CAST(P.VALOR_DUP AS NUMERIC(15,2)) AS VARCHAR(30)) || ')'
@@ -148,7 +164,7 @@ FROM RDB\$DATABASE;")"
 
 # Se o Firebird cair no meio (ex.: Docker reiniciando), as consultas voltam vazias e a carga
 # apagaria tabelas no painel. Melhor parar.
-for t in CMV HORARIO PRODUTOS ALERTAS IGNORADOS CARGA; do
+for t in CMV HORARIO PRODUTOS ALERTAS IGNORADOS PAGAMENTOS CARGA; do
   [ -n "${!t}" ] || { echo "ERRO: a consulta $t voltou vazia. O container $CONTAINER caiu no meio? Rode de novo." >&2; exit 1; }
 done
 
@@ -182,6 +198,9 @@ $(inserir gdoor_cadastro_alertas "codigo, descricao, grupo, ativo, qtd, preco_cu
 delete from public.gdoor_produtos_ignorados;
 $(inserir gdoor_produtos_ignorados "codigo, descricao, grupo, ativo, motivo, qtd, preco_custo, vendido, ultima_venda" "$IGNORADOS")
 
+delete from public.gdoor_pagamentos_mes;
+$(inserir gdoor_pagamentos_mes "ano, mes, forma, vendas, valor" "$PAGAMENTOS")
+
 delete from public.gdoor_pagar_abertos;
 $(inserir gdoor_pagar_abertos "id, fornecedor, documento, emissao, vencimento, valor" "$PAGAR")
 
@@ -197,8 +216,9 @@ union all select 'gdoor_horario', count(*) from public.gdoor_horario
 union all select 'gdoor_produtos_ano', count(*) from public.gdoor_produtos_ano
 union all select 'gdoor_cadastro_alertas', count(*) from public.gdoor_cadastro_alertas
 union all select 'gdoor_produtos_ignorados', count(*) from public.gdoor_produtos_ignorados
+union all select 'gdoor_pagamentos_mes', count(*) from public.gdoor_pagamentos_mes
 union all select 'gdoor_pagar_abertos', count(*) from public.gdoor_pagar_abertos
 union all select 'gdoor_cargas', count(*) from public.gdoor_cargas;
 SQL
 
-echo "OK: faturamento $(conta "$DIARIO") dias ($PRIMEIRO a $ULTIMO); custo das mercadorias $(conta "$CMV") dias; horário $(conta "$HORARIO"); produtos $(conta "$PRODUTOS"); alertas $(conta "$ALERTAS"); ignorados $(conta "$IGNORADOS"); contas a pagar $(conta "$PAGAR")." >&2
+echo "OK: faturamento $(conta "$DIARIO") dias ($PRIMEIRO a $ULTIMO); custo das mercadorias $(conta "$CMV") dias; horário $(conta "$HORARIO"); produtos $(conta "$PRODUTOS"); alertas $(conta "$ALERTAS"); ignorados $(conta "$IGNORADOS"); pagamentos $(conta "$PAGAMENTOS"); contas a pagar $(conta "$PAGAR")." >&2

@@ -7,6 +7,8 @@ const LINKS = [
   { href: "/", rotulo: "Receita x Custo" },
   { href: "/horarios", rotulo: "Quando a loja vende" },
   { href: "/produtos", rotulo: "Produtos" },
+  { href: "/dre", rotulo: "DRE" },
+  { href: "/pagamentos", rotulo: "Pagamentos" },
   { href: "/custos", rotulo: "Custos" },
   { href: "/saude", rotulo: "Saúde dos dados" },
 ];
