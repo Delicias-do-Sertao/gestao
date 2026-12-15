@@ -36,7 +36,8 @@ Os dados do Gdoor começam em 05/02/2025; o cadastro veio de um sistema antigo, 
 - **Venda irrelevante**: vendeu menos de R$ 50 no total e a última venda tem mais de 180 dias.
 
 Esses produtos ficam fora de `gdoor_produtos_ano` (curva ABC) e de `gdoor_cadastro_alertas`, e vão para `gdoor_produtos_ignorados`, que a Saúde dos dados lista para o dono inativar no Gdoor. A regra roda a cada carga: produto que voltar a vender volta sozinho. O faturamento e o custo das mercadorias **não** mudam (vêm das vendas, não da lista de produtos). Para mudar os limites, mexa só nessas variáveis.
-- Não há forma de pagamento nas vendas (`ESPECIE_PAG` vazio) e quase nenhuma venda tem cliente identificado: por isso não há telas disso (a Saúde dos dados aponta os dois).
+- **Forma de pagamento**: `VENDAS.ESPECIE_PAG` vem vazio, mas cada venda tem o pagamento em `MOV_OPERADORES` (`ID_VENDA`, `ESPECIE`: Dinheiro, Cartão Crédito, Cartão Débito, Pagamento Instantâneo (PIX), A Prazo / Crédito Loja, Outras, Troco). A NFC-e que veio de pré-venda não tem movimento próprio: o pagamento está na pré-venda ligada (`PREVENDA_VENDA.ID_VENDA` = NFC-e → `ID_PREVENDA`). Juntando os dois, cobre 100% das vendas. Quase nenhuma venda tem cliente identificado (a Saúde dos dados aponta).
+- **Taxas da maquininha** (categoria variável): crédito 3,19%, débito 1% e Pix 0,5% sobre o valor pago em cada forma no mês. 2026 foi lançado em 14/12/2026 como um grupo manual de 12 meses (dezembro só até o dia 14); refazer quando chegar backup novo.
 - O dashboard marca como **incompleto** o primeiro mês (se não começa no dia 1) e o último (se o dado para antes do fim do mês). Meses incompletos ficam fora das médias e comparações.
 - Notas, ações e KPIs vêm do `seed.sql` com a memória do diagnóstico de 07/12/2026 (fora do repositório). Os números ali são estimativas não confirmadas.
 

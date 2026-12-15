@@ -240,11 +240,6 @@ export default async function SaudePage() {
           resumo={`${porcento(semCliente, carga.vendas_total, 0)} das vendas (${inteiro(semCliente)} de ${inteiro(carga.vendas_total)}) saem como consumidor não identificado. Sem cliente na venda não dá para saber quem volta, quem sumiu nem fazer fidelidade. Vale pedir o CPF ou telefone pelo menos nas vendas por WhatsApp e entrega.`}
         />
 
-        <Item
-          n={9}
-          titulo="Forma de pagamento não registrada"
-          resumo="No backup, nenhuma venda tem a forma de pagamento gravada (dinheiro, Pix, cartão) e o caixa do Gdoor está vazio. Sem isso não dá para conferir o caixa nem calcular a taxa das maquininhas."
-        />
       </ol>
     </Pagina>
   );
