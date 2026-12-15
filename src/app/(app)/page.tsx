@@ -85,6 +85,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     curto: c,
     receita: receita(i),
     custo: custo(i),
+    merc: receita(i) === null ? null : cur[i].merc,
+    despesas: receita(i) === null ? null : cur[i].fixo + cur[i].variavel,
     receitaAnt: receitaAnt(i),
     custoAnt: custoAnt(i),
     incompleto: inc.has(i),
