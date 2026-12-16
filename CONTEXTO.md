@@ -26,7 +26,7 @@ Resumo para continuar o trabalho em outra conversa ou ferramenta. Atualizado em 
   - Cores: creme `#FFEED9`, marrom `#2A1601`, amarelo `#FFB31E`, laranja `#FF6614` e areia `#EBC58F`.
   - Verde do logo: `#0B864F`.
 - **Fontes:** Londrina Solid (títulos em caixa alta, estilo letreiro) e Archivo (texto; versão larga, 125%, para rótulos).
-- **Logo:** cacto verde com "DELÍCIAS DO SERTÃO" em letra condensada e "PRODUTOS REGIONAIS" em verde. Redesenhado em vetor a partir da fachada: `site/img/logo.svg` e `site/img/logo-claro.svg`.
+- **Logo:** cacto verde com "DELÍCIAS DO SERTÃO" em letra condensada e "PRODUTOS REGIONAIS" em verde. Redesenhado em vetor a partir da fachada: `img/logo.svg` e `img/logo-claro.svg` no repositório `site`.
 - **Elementos do sertão:** fachadas de casa do interior (platibanda, frontão), letra de abridor de letras e faixas de cor.
 - **Direção adotada: amarelo e laranja.** O design system "Delícias do Sertão" no claude.ai (link abaixo) é a referência oficial: temas Creme (site) e Couro (gestão), componentes e DESIGN.md para o Stitch.
 - Falta: fotos reais (produtos e o dono no balcão).
@@ -35,9 +35,9 @@ Resumo para continuar o trabalho em outra conversa ou ferramenta. Atualizado em 
 
 | O quê | Endereço | Onde |
 |---|---|---|
-| Landing page | https://deliciasdosertaorn.com.br | Vercel, projeto `delicias-site` (pasta `site/` do repositório, HTML/CSS estático) |
+| Landing page | https://deliciasdosertaorn.com.br | Vercel, projeto `delicias-site` (repositório `Delicias-do-Sertao/site`, HTML/CSS estático) |
 | Sistema de gestão | https://gestao.deliciasdosertaorn.com.br | Vercel, projeto `delicias-gestao` (Next.js 16) |
-| Código | github.com/pedrohcdsouza/delicias-gestao (privado) | branch `main` |
+| Código | github.com/Delicias-do-Sertao/gestao (sistema) e github.com/Delicias-do-Sertao/site (landing), ambos privados | branch `main` |
 | Banco | Supabase, projeto `delicias-gestao` (id `yneblchzcfeaacftrihm`, São Paulo) | organização "Delicias do Sertão" |
 | Domínio | deliciasdosertaorn.com.br | registrado em nome da família; DNS na Hostinger |
 
